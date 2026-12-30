@@ -34,6 +34,9 @@ Instala, atualiza, volta e remove o painel e os mods do projeto `modspremiere`. 
 `prova.ps1 ligar | abrir | conferir | devolver` instala o pacote no Premiere deste PC com o modo de depuração desligado, e depois devolve a ligação de
 desenvolvimento como estava.
 
+`limpo.ps1` ensaia o pacote num Windows limpo: abre a Área Restrita, que instala, usa e desinstala o app sozinha, e deixa resultado e fotos em
+`saida/limpo/resultado`. Lá não há Premiere: os mods funcionando num segundo PC são outro teste.
+
 ## O que falta para distribuir
 
 1. A chave e o certificado do painel, com senhas do dono: `senhas.ps1 chave` e `senhas.ps1 certificado`. A parte pública vai sozinha

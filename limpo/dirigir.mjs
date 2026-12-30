@@ -1,0 +1,58 @@
+// Usa o app instalado como uma pessoa usaria, pela porta de teste do WebView2, e confere cada passo no disco.
+import { spawn } from 'node:child_process'; import fs from 'node:fs'; import path from 'node:path';
+const [exe, pacote, cep, local, saida] = process.argv.slice(2), S = (ms) => new Promise((f) => setTimeout(f, ms)), painel = path.join(cep, 'com.threshold.modspremiere'), inst = path.join(local, 'instalados');
+let porta = 9870, vivo;
+const diz = (ok, t) => console.log((ok ? '  ok    ' : '  RUIM  ') + t), mods = () => (fs.existsSync(inst) ? fs.readdirSync(inst).sort() : []);
+
+async function abrir(args) {
+  porta++;
+  const t0 = Date.now(), p = spawn(exe, args, { stdio: 'ignore', env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=' + porta } });
+  vivo = p;
+  let pg; while (!pg && Date.now() - t0 < 60000) { await S(300); try { pg = (await (await fetch(`http://127.0.0.1:${porta}/json`)).json()).find((x) => x.type === 'page'); } catch { /* ainda subindo */ } }
+  if (!pg) { throw new Error('a janela nao abriu em 60 segundos'); }
+  const w = new WebSocket(pg.webSocketDebuggerUrl); await new Promise((f, r) => { w.onopen = f; w.onerror = r; });
+  let n = 0; const esp = {}; w.onmessage = (m) => { const j = JSON.parse(m.data); if (esp[j.id]) esp[j.id](j.result); };
+  const cdp = (method, params = {}) => new Promise((f) => { esp[++n] = f; w.send(JSON.stringify({ id: n, method, params })); });
+  const a = {
+    js: async (x) => { const r = await cdp('Runtime.evaluate', { expression: `(async()=>{${x}})()`, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception.description); return r.result.value; },
+    ate: async (x, t, ms = 30000) => { const f = Date.now() + ms; while (Date.now() < f) { if (await a.js('return !!(' + x + ')')) return true; await S(200); } diz(false, 'nao aconteceu: ' + t); return false; },
+    foto: async (nome) => fs.writeFileSync(path.join(saida, nome + '.png'), Buffer.from((await cdp('Page.captureScreenshot')).data, 'base64')),
+    fecha: async () => { w.close(); p.kill(); await S(2500); }
+  };
+  await a.ate(`document.querySelector('#corpo')?.children.length`, 'a tela carregar');
+  await a.js(`window.B=(t,em=document)=>[...em.querySelectorAll('button')].find(b=>b.textContent===t); window.L=(n)=>[...document.querySelectorAll('.item')].find(x=>x.querySelector('b').textContent===n)`);
+  return a;
+}
+const RECADO = `document.querySelector('#recado').textContent`, CARTAO = `document.querySelector('#instala')?.classList.contains('pronto')`;
+
+try {
+  let a = await abrir([]);
+  await S(1500); await a.foto('1-sem-endereco');
+  console.log('  sem endereco publicado, a tela diz: ' + JSON.stringify(await a.js(`return ${RECADO}||document.querySelector('#corpo').innerText.slice(0,120)`)));
+  await a.fecha();
+
+  a = await abrir(['--de', pacote]);
+  await a.ate(`B('Instalar tudo')`, 'aparecer Instalar tudo'); await a.foto('2-antes');
+  await a.js(`B('Instalar tudo').click()`); await a.ate(CARTAO, 'terminar de instalar'); await S(900); await a.foto('3-instalado');
+  const todos = JSON.parse(fs.readFileSync(path.join(pacote, 'lista.json'), 'utf8')).mods, m = todos[0];
+  diz(fs.existsSync(path.join(painel, 'CSXS', 'manifest.xml')) && mods().length === todos.length, `painel e ${mods().length} de ${todos.length} mods instalados`);
+  await a.js(`document.querySelector('#instala button').click(); document.querySelector('#aba-ver').click()`); await S(900); await a.foto('4-o-que-muda');
+  diz(await a.js(`return document.querySelectorAll('#lista button').length>1`), 'aba O que muda abre'); await a.js(`document.querySelector('#aba-mods').click()`);
+
+  const dll = path.join(inst, m.id, 'mod.dll'), certo = fs.readFileSync(dll), nome = await a.js(`return (await window.__TAURI__.core.invoke('estado',{buscar:false})).mods.find(x=>x.id===${JSON.stringify(m.id)}).nome`), n = JSON.stringify(nome);
+  fs.writeFileSync(dll, Buffer.concat([certo, Buffer.from('x')]));
+  await a.js(`document.querySelector('#buscar').click()`);
+  if (await a.ate(`L(${n}) && B('Consertar', L(${n}))`, 'perceber o arquivo estragado')) { await a.js(`document.querySelector('#instala').classList.remove('pronto'); B('Consertar', L(${n})).click()`); await a.ate(CARTAO, 'consertar'); }
+  diz(fs.readFileSync(dll).equals(certo), 'arquivo estragado foi percebido e consertado');
+  await a.ate(`!document.querySelector('#instala').open`, 'o cartao fechar sozinho');
+
+  await a.js(`L(${n}).querySelector('.mais > button').click(); [...document.querySelectorAll('.menu button')].find(b=>b.textContent==='Remover').click()`);
+  await a.js(`document.querySelector('#pergunta [value=sim]').click()`); await a.ate(`/removido/.test(${RECADO})`, 'remover um mod');
+  diz(!mods().includes(m.id) && mods().length === todos.length - 1, 'remover um mod tira so ele');
+
+  await a.js(`B('Remover o PrimeMod').click(); document.querySelector('#pergunta input').checked=true; document.querySelector('#pergunta [value=sim]').click()`);
+  await a.ate(`/PrimeMod removido/.test(${RECADO})`, 'remover tudo'); await a.foto('5-removido');
+  diz(!fs.existsSync(painel) && !mods().length, 'remover tudo tira o painel e os mods');
+  await a.fecha();
+} catch (e) { diz(false, 'parou: ' + e.message); vivo?.kill(); process.exit(1); }
+process.exit(0);
