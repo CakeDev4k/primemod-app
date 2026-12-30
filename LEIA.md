@@ -26,12 +26,17 @@ Instala, atualiza, volta e remove o painel e os mods do projeto `modspremiere`. 
 - `ensaio.ps1`: abre o app numa pasta de mentira, com uma chave de teste. O painel dali não abriria no Premiere.
 - Só a tela: sirva esta pasta e abra `testes/previa.html?caso=nova`, `em-dia`, `aberto`, `dev`, `erro` ou sem nada.
 
+## Gerar uma versão
+
+`preparar.ps1` monta o app e os mods a partir do último commit, em `saida/`. `assinar.ps1` pede as duas senhas e deixa o pacote em
+`saida/pacote`. Nenhum dos dois publica. Para instalar de uma pasta: `primemod.exe --de <pasta do pacote>`.
+
 ## O que falta para distribuir
 
 1. A chave e o certificado do painel, com senhas do dono: `senhas.ps1 chave` e `senhas.ps1 certificado`. A parte pública vai sozinha
    para `chave-publica.txt`, aqui e em `modspremiere`; depois, `build.ps1` lá. Com zeros, o app recusa tudo.
 2. O endereço das versões em `ORIGEM` (`lib.rs`).
 3. O painel como ZXP assinado, e a prova de que ele abre com o modo de depuração desligado.
-4. Gerar o instalador com `--remap-path-prefix`, para não levar o caminho desta máquina, e ensaiar num Windows limpo.
+4. Ensaiar num Windows limpo.
 
 Licença: GPLv3, em `LICENCA`.

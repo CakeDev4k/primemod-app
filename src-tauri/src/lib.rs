@@ -14,6 +14,12 @@ use tauri::{Emitter, Manager, State};
 /// Onde ficam as versões publicadas. Vazio enquanto o projeto não tem casa.
 #[cfg(not(feature = "ensaio"))]
 const ORIGEM: &str = "";
+/// `primemod.exe --de <pasta>`: instala de uma pasta, sem internet. A assinatura é conferida do mesmo jeito.
+#[cfg(not(feature = "ensaio"))]
+fn onde() -> String {
+    let a: Vec<String> = std::env::args().collect();
+    a.iter().position(|x| x == "--de").and_then(|i| a.get(i + 1)).cloned().unwrap_or_else(|| ORIGEM.into())
+}
 type N<'a> = State<'a, Arc<Nucleo>>;
 
 #[cfg(not(feature = "ensaio"))]
@@ -21,7 +27,7 @@ fn nucleo() -> Nucleo {
     let pasta = |v: &str| PathBuf::from(std::env::var_os(v).unwrap_or_default());
     Nucleo {
         cep: pasta("APPDATA").join("Adobe\\CEP\\extensions"), local: pasta("LOCALAPPDATA").join("ThresholdMods"), remoto: pasta("APPDATA").join("ThresholdMods"),
-        chave: include_str!("../../chave-publica.txt").trim().into(), origem: origem::Origem::de(ORIGEM), aberto: premiere::aberto, premiere: premiere::versao(),
+        chave: include_str!("../../chave-publica.txt").trim().into(), origem: origem::Origem::de(&onde()), aberto: premiere::aberto, premiere: premiere::versao(),
     }
 }
 #[cfg(feature = "ensaio")]

@@ -1,0 +1,33 @@
+# Monta tudo o que vai ser assinado, em saida\. Nao pede senha, nao assina e nao publica.
+# Sai sempre do ultimo commit dos dois projetos: o que nao foi registrado fica de fora.
+param([string] $Projeto, [string] $Tauri)
+$ErrorActionPreference = 'Stop'
+if (!$Projeto) { $Projeto = Join-Path $PSScriptRoot '..\modspremiere' }
+if (!$Tauri) { $Tauri = Join-Path $PSScriptRoot '..\..\..\gerenciador\app\node_modules\@tauri-apps\cli\tauri.js' }
+function Test-Saida([string] $o) { if ($LASTEXITCODE) { throw "$o falhou" } }
+$saida = Join-Path $PSScriptRoot 'saida'
+if (git -C $PSScriptRoot status --porcelain) { throw 'Registre as mudancas do app antes: o instalador precisa sair de um commit' }
+if (Test-Path -LiteralPath $saida) { Remove-Item -LiteralPath $saida -Recurse -Force }
+[void](New-Item -ItemType Directory $saida)
+
+git clone -q --local --no-hardlinks $Projeto "$saida\mods"; Test-Saida 'git clone'
+if ((Get-Content "$saida\mods\chave-publica.txt" -Raw).Trim() -ne (Get-Content "$PSScriptRoot\chave-publica.txt" -Raw).Trim()) { throw 'O app e os mods estao com chaves diferentes' }
+$v = (Get-Content "$PSScriptRoot\src-tauri\tauri.conf.json" -Raw | ConvertFrom-Json).version
+
+# O caminho desta maquina iria dentro do .exe, nas mensagens de erro do Rust.
+$env:CARGO_ENCODED_RUSTFLAGS = @("--remap-path-prefix=$HOME=.", '-Clink-arg=/PDBALTPATH:%_PDB%') -join [char]0x1F
+Push-Location $PSScriptRoot
+try { node $Tauri build -- --offline; Test-Saida 'tauri build' } finally { Pop-Location; Remove-Item Env:CARGO_ENCODED_RUSTFLAGS }
+$rel = "$PSScriptRoot\src-tauri\target\release"
+Copy-Item "$rel\bundle\nsis\PrimeMod_${v}_x64-setup.exe" $saida
+
+& "$saida\mods\build.ps1"; Test-Saida 'build.ps1'
+Remove-Item -LiteralPath "$saida\mods\nativo\target" -Recurse -Force
+
+$chave = (Get-Content "$PSScriptRoot\chave-publica.txt" -Raw).Trim()
+foreach ($f in @("$rel\primemod.exe", "$saida\mods\bin\motor.dll", "$saida\mods\bin\carregar.exe") + (Get-ChildItem "$saida\mods\bin\mods\*.dll").FullName) {
+  $b = [IO.File]::ReadAllBytes($f)
+  foreach ($c in [Text.Encoding]::Latin1, [Text.Encoding]::Unicode) { if ($c.GetString($b).IndexOf("Users\$env:USERNAME", [StringComparison]::OrdinalIgnoreCase) -ge 0) { throw "$f leva o caminho desta maquina" } }
+  if ($f -match 'primemod\.exe|motor\.dll' -and !([Text.Encoding]::Latin1.GetString($b).Contains($chave))) { throw "$f nao tem a chave publica" }
+}
+Write-Host "Pronto em $saida. Agora: assinar.ps1"
