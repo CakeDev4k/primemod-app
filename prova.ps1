@@ -1,10 +1,11 @@
 # Prova o painel assinado no Premiere deste PC, como no de outra pessoa, e depois devolve tudo.
 #   prova.ps1 ligar      Premiere fechado. Desliga o modo de depuracao e a ligacao com a pasta do projeto, e abre o app
+#   prova.ps1 abrir      Abre o app de novo, se a janela fechou ou ficou preta
 #   prova.ps1 conferir   Premiere aberto, com o painel PrimeMod aberto
 #   prova.ps1 devolver   Premiere fechado. Tira o que a prova instalou e volta tudo como estava
 # Como estava fica anotado em prova-estado.json antes da primeira mudanca.
 param(
-  [Parameter(Mandatory)][ValidateSet('ligar', 'conferir', 'devolver')][string] $O,
+  [Parameter(Mandatory)][ValidateSet('ligar', 'abrir', 'conferir', 'devolver')][string] $O,
   # So para o teste deste script:
   [string] $Cep, [string] $Local, [string] $Remoto, [string] $Csxs = 'HKCU:\Software\Adobe', [string] $Reg = 'HKCU:\Software\ThresholdMods',
   [string] $Estado, [string] $Programa = 'Adobe Premiere Pro', [string] $Log, [switch] $SemAbrir
@@ -23,11 +24,29 @@ function Stop-Aqui([string] $t) { Write-Host $t -ForegroundColor Yellow; exit 1 
 function Test-Link([string] $p) { (Test-Path -LiteralPath $p) -and ((Get-Item -LiteralPath $p -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) }
 function Test-Aberto { [bool](Get-Process -Name "$Programa*" -ErrorAction SilentlyContinue) }
 function Show-Item([bool] $ok, [string] $t) { if ($ok) { Write-Host "  ok    $t" -ForegroundColor Green } else { Write-Host "  RUIM  $t" -ForegroundColor Yellow; $script:ruins++ } }
+# A janela do Windows que mostra a pagina as vezes nao nasce, e o app fica preto: confere e tenta de novo.
+function Open-App {
+  foreach ($vez in 1..3) {
+    foreach ($p in Get-Process -Name primemod -ErrorAction SilentlyContinue | Where-Object Path -eq $app) {
+      $nav = @(Get-CimInstance Win32_Process -Filter "ParentProcessId=$($p.Id) and Name='msedgewebview2.exe'")
+      [void]$p.CloseMainWindow(); if (!$p.WaitForExit(4000)) { Stop-Process -Id $p.Id -Force }
+      foreach ($n in $nav) { Wait-Process -Id $n.ProcessId -Timeout 8 -ErrorAction SilentlyContinue }
+    }
+    $p = Start-Process -FilePath $app -ArgumentList '--de', "`"$pacote`"" -PassThru
+    foreach ($i in 1..12) {
+      Start-Sleep 1
+      $nav = Get-CimInstance Win32_Process -Filter "ParentProcessId=$($p.Id) and Name='msedgewebview2.exe'" | Select-Object -First 1
+      if ($nav -and (Get-CimInstance Win32_Process -Filter "ParentProcessId=$($nav.ProcessId)" | Where-Object CommandLine -like '*--type=renderer*')) { Write-Host 'App aberto.' -ForegroundColor Green; return }
+    }
+    Write-Host 'A janela do app nao carregou. Tentando de novo...' -ForegroundColor Yellow
+  }
+  Stop-Aqui 'O app nao abriu direito em 3 tentativas. Me mande esta tela. Para desfazer a prova: prova.ps1 devolver'
+}
 # As pastas que so existem porque a prova instalou.
 $daProva = "$Local\instalados", "$Local\trocas", "$Local\app", "$Remoto\trocas"
 $ruins = 0
 
-if ($O -ne 'conferir' -and (Test-Aberto)) { Stop-Aqui 'Feche o Premiere e rode de novo. Nada foi mudado.' }
+if ($O -in 'ligar', 'devolver' -and (Test-Aberto)) { Stop-Aqui 'Feche o Premiere e rode de novo. Nada foi mudado.' }
 
 if ($O -eq 'ligar') {
   if (Test-Path -LiteralPath $Estado) { Stop-Aqui 'A prova ja esta ligada. Para desfazer: prova.ps1 devolver' }
@@ -46,7 +65,12 @@ if ($O -eq 'ligar') {
   Write-Host '2. Abra o Premiere e va em Window > Extensions > PrimeMod.'
   Write-Host '3. Rode: prova.ps1 conferir'
   Write-Host 'Enquanto isso, as suas extensoes em desenvolvimento nao abrem. No fim, rode: prova.ps1 devolver'
-  if (!$SemAbrir) { Start-Process -FilePath $app -ArgumentList '--de', "`"$pacote`"" }
+  if (!$SemAbrir) { Open-App }
+}
+
+if ($O -eq 'abrir') {
+  if (!(Test-Path -LiteralPath $Estado)) { Stop-Aqui 'A prova nao esta ligada.' }
+  Open-App
 }
 
 if ($O -eq 'conferir') {

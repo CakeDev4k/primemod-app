@@ -8,6 +8,7 @@ mod troca;
 
 use nucleo::{Estado, Nucleo, PAINEL};
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use tauri::{Emitter, Manager, State};
 
@@ -64,7 +65,7 @@ async fn remover_tudo(n: N<'_>, escolhas: bool) -> Result<(), String> {
     }).await
 }
 #[tauri::command]
-async fn gravador() -> &'static str { premiere::gravador() }
+async fn gravador() -> &'static str { PAGINA_VIVA.store(true, Ordering::Relaxed); premiere::gravador() }
 /// O plugin que grava o Parenting entra pelo instalador da própria Adobe; o script vem dentro do painel.
 #[tauri::command]
 async fn por_gravador(n: N<'_>, tirar: bool) -> Result<String, String> {
@@ -91,13 +92,40 @@ async fn atualizar_app(n: N<'_>, app: tauri::AppHandle) -> Result<(), String> {
     Ok(())
 }
 
+/// A página chama `gravador` assim que carrega.
+static PAGINA_VIVA: AtomicBool = AtomicBool::new(false);
+const RESERVA: &str = "PRIMEMOD_RESERVA";
+
+/// O WebView2 às vezes não cria o processo da página, e a janela fica preta sem erro nenhum. Sem sinal dela, o app se
+/// reabre uma vez, com outra pasta de dados para não cair no mesmo processo travado; na segunda, avisa.
+fn vigiar(app: tauri::AppHandle) {
+    std::thread::spawn(move || {
+        let espera = if cfg!(feature = "ensaio") { 5 } else { 20 };
+        std::thread::sleep(std::time::Duration::from_secs(espera));
+        let muda = cfg!(feature = "ensaio") && std::env::var("PRIMEMOD_MUDA").is_ok_and(|v| v == "sempre" || std::env::var_os(RESERVA).is_none());
+        if PAGINA_VIVA.load(Ordering::Relaxed) && !muda { return; }
+        if std::env::var_os(RESERVA).is_none() {
+            let dados = app.path().app_local_data_dir().map(|p| p.join("reserva"));
+            if let (Ok(eu), Ok(dados)) = (std::env::current_exe(), dados) {
+                let novo = std::process::Command::new(eu).args(std::env::args_os().skip(1)).env(RESERVA, "1").env("WEBVIEW2_USER_DATA_FOLDER", dados).spawn();
+                if novo.is_ok() { app.exit(0); return; }
+            }
+        }
+        use windows_sys::Win32::UI::WindowsAndMessaging::{MessageBoxW, MB_ICONWARNING};
+        let w = |t: &str| t.encode_utf16().chain([0]).collect::<Vec<u16>>();
+        let (t, n) = (w("A janela do PrimeMod não carregou.\n\nReinicie o Windows e tente de novo. Se continuar, repare o \"Microsoft Edge WebView2 Runtime\" em Aplicativos instalados.\n\nNada foi mudado no Premiere."), w("PrimeMod"));
+        unsafe { MessageBoxW(std::ptr::null_mut(), t.as_ptr(), n.as_ptr(), MB_ICONWARNING); }
+        app.exit(1);
+    });
+}
+
 pub fn abrir() {
     let n = Arc::new(nucleo());
     // Falhou aqui, falha de novo na próxima mudança, com o motivo na tela.
     let _ = n.recuperar();
     tauri::Builder::default()
         .manage(n)
-        .setup(|a| { if cfg!(feature = "ensaio") { if let Some(j) = a.get_webview_window("main") { let _ = j.set_title("PrimeMod (ensaio)"); } } Ok(()) })
+        .setup(|a| { vigiar(a.handle().clone()); if cfg!(feature = "ensaio") { if let Some(j) = a.get_webview_window("main") { let _ = j.set_title("PrimeMod (ensaio)"); } } Ok(()) })
         .invoke_handler(tauri::generate_handler![estado, instalar, voltar, remover, remover_tudo, gravador, por_gravador, atualizar_app])
         .run(tauri::generate_context!())
         .expect("a janela não abriu");
