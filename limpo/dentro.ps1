@@ -5,15 +5,46 @@ if ($env:USERNAME -ne 'WDAGUtilityAccount') { Write-Host 'Isto so roda na Area R
 function Add-Linha([string] $t) { Write-Host $t; [IO.File]::AppendAllText($txt, "$t`r`n") }
 function Show-Item([bool] $ok, [string] $t) { Add-Linha "$(if ($ok) { '  ok    ' } else { '  RUIM  ' })$t" }
 function Get-WebView { foreach ($k in 'HKLM:\SOFTWARE\WOW6432Node', 'HKCU:\Software') { $v = (Get-ItemProperty "$k\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}" -ErrorAction SilentlyContinue).pv; if ($v -and $v -ne '0.0.0.0') { return $v } } }
+function Test-Pacote { & "$fer\node.exe" "$fer\medir.mjs" $pacote 2>&1 | ForEach-Object { "$_" }; $script:recusou = $LASTEXITCODE }
+# Basta saber se o Windows deixa o processo nascer: ele e encerrado em seguida.
+function Test-Instalador {
+  $c = "$env:TEMP\prova-$([guid]::NewGuid().ToString('N')).exe"; Copy-Item $exe.FullName $c
+  try { $p = Start-Process $c -PassThru -ErrorAction Stop; Stop-Process -Id $p.Id -Force; '  entrou    instalador' } catch { $script:recusou++; '  recusado  instalador' }
+}
+$ci = 'HKLM:\SYSTEM\CurrentControlSet\Control\CI\Policy'
+function Get-Protecao { [int](Get-ItemProperty $ci -ErrorAction SilentlyContinue).VerifiedAndReputablePolicyState }
 $onde = "$env:LOCALAPPDATA\PrimeMod"; $reg = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\PrimeMod'
 function Get-Atalho { @(Get-ChildItem "$env:APPDATA\Microsoft\Windows\Start Menu", "$env:USERPROFILE\Desktop" -Recurse -Filter 'PrimeMod*.lnk' -ErrorAction SilentlyContinue) }
+[Console]::OutputEncoding = [Text.Encoding]::UTF8  # as mensagens do node vem com acento
 try {
   Add-Linha "Windows $([Environment]::OSVersion.Version), WebView2 antes: $(if ($w = Get-WebView) { $w } else { 'nao tem' })"
-  Add-Linha 'Instalador'
   $exe = @(Get-ChildItem $pacote -Filter 'PrimeMod_*_x64-setup.exe')[0]
-  $p = Start-Process $exe.FullName '/S' -PassThru
+  $n = Get-Protecao; Add-Linha "Controle Inteligente de Aplicativos: $(@('desligado', 'ligado', 'em avaliacao')[$n])"
+  if ($n) {
+    @(Test-Pacote) + @(Test-Instalador) | ForEach-Object { Add-Linha $_ }
+    Get-WinEvent -FilterHashtable @{ LogName = 'Microsoft-Windows-CodeIntegrity/Operational'; Id = 3076, 3077, 3033 } -ErrorAction SilentlyContinue | ForEach-Object { "$($_.TimeCreated) $($_.Id) $($_.Message)" } | Out-File "$res\eventos.txt" -Encoding utf8
+
+    # So existe aqui dentro: a Area Restrita some ao fechar, e a guarda do comeco impede de rodar em outro Windows.
+    Add-Linha 'Desligando a protecao, so na Area Restrita'
+    Set-ItemProperty $ci VerifiedAndReputablePolicyState 0 -Type DWord
+    & "$env:SystemRoot\System32\CiTool.exe" --refresh -json | Out-Null
+    $fim = (Get-Date).AddMinutes(6); $pediu = $false; Start-Sleep 5
+    while ($true) {
+      $t = @(Test-Pacote) + @(Test-Instalador)
+      if (!$recusou -or (Get-Date) -gt $fim) { break }
+      if (!$pediu -and (Get-Date) -gt $fim.AddMinutes(-5)) {
+        $pediu = $true; Add-Linha '  PRECISA DE VOCE: na janela que abriu dentro da Area Restrita, marque Desativado no Controle Inteligente de Aplicativos'
+        Start-Process 'windowsdefender://smartapp'
+      }
+      Start-Sleep 5
+    }
+    $t | ForEach-Object { Add-Linha $_ }
+    if ($recusou) { throw 'a protecao continuou ligada' }
+  }
+  Add-Linha 'Instalador'
+  $c = "$env:TEMP\$($exe.Name)"; Copy-Item $exe.FullName $c; $p = Start-Process $c '/S' -PassThru
   if (!$p.WaitForExit(300000)) { Show-Item $false 'o instalador nao terminou em 5 minutos'; throw 'parou' }
-  Show-Item ($p.ExitCode -eq 0) "terminou sem pedir administrador (codigo $($p.ExitCode))"
+  Show-Item ($p.ExitCode -eq 0) "terminou (codigo $($p.ExitCode))"
   Show-Item (Test-Path "$onde\primemod.exe") 'app no lugar'
   Show-Item (Test-Path $reg) 'aparece em Aplicativos instalados'
   Show-Item ([bool](Get-Atalho)) 'atalho criado'
