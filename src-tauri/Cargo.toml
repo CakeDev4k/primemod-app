@@ -1,6 +1,6 @@
 [package]
 name = "primemod"
-version = "0.1.0"
+version = "0.1.1"
 description = "Instala e atualiza os mods do PrimeMod"
 edition = "2021"
 license = "GPL-3.0-only"
