@@ -1,0 +1,36 @@
+# PrimeMod (app)
+
+Instala, atualiza, volta e remove o painel e os mods do projeto `modspremiere`. Windows, Tauri, sem conta e sem coletar nada.
+
+| Arquivo | O que faz |
+|---|---|
+| `src-tauri/src/nucleo.rs` | Tudo que muda pasta. Sem nada de tela |
+| `troca.rs` | Troca uma pasta inteira só renomeando; `recuperar` termina ou desfaz o que uma queda deixou no meio |
+| `lista.rs`, `assinatura.rs` | A lista, o lacre de cada mod e a assinatura. Mesmo formato de `modspremiere/empacotar.mjs` |
+| `origem.rs` | Baixa por https, ou lê de uma pasta |
+| `premiere.rs` | Premiere aberto, versão instalada e gravador do Parenting |
+| `src/` | A tela. Não acessa disco nem rede |
+
+## Regras
+
+- Nada é usado antes de conferir: a lista e cada mod têm assinatura, e cada arquivo tem SHA-256. Baixa e confere tudo antes de trocar a
+  primeira pasta.
+- Com o Premiere aberto, não muda nada.
+- Pasta ligada a outra (instalação de desenvolvimento) não é tocada.
+- Guarda uma versão anterior de cada coisa. Um conserto não guarda o que estava estragado.
+- Lista mais antiga que a última vista não vale.
+
+## Testar
+
+- `testar.ps1` (PowerShell 7): todos os testes, com um pacote de verdade feito por `../modspremiere`. O teste `rede` é à parte.
+- `ensaio.ps1`: abre o app numa pasta de mentira, com uma chave de teste. O painel dali não abriria no Premiere.
+- Só a tela: sirva esta pasta e abra `testes/previa.html?caso=nova`, `em-dia`, `aberto`, `dev`, `erro` ou sem nada.
+
+## O que falta para distribuir
+
+1. A chave de verdade em `chave-publica.txt`, igual à de `modspremiere`. Com zeros, o app recusa tudo.
+2. O endereço das versões em `ORIGEM` (`lib.rs`).
+3. O painel como ZXP assinado, e a prova de que ele abre com o modo de depuração desligado.
+4. Gerar o instalador com `--remap-path-prefix`, para não levar o caminho desta máquina, e ensaiar num Windows limpo.
+
+Licença: GPLv3, em `LICENCA`.

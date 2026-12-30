@@ -1,0 +1,6 @@
+{
+  "identifier": "default",
+  "description": "A janela não acessa disco nem rede: só chama os comandos do app.",
+  "windows": ["main"],
+  "permissions": ["core:event:default"]
+}
