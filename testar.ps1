@@ -1,5 +1,6 @@
 # Todos os testes: o nucleo numa pasta temporaria, e o pacote feito pelo projeto dos mods. Nao toca no Premiere.
-param([string] $Projeto = "$PSScriptRoot\..\modspremiere")
+param([string] $Projeto)
+if (!$Projeto) { $Projeto = "$PSScriptRoot\..\modspremiere" }
 $d = Join-Path ([IO.Path]::GetTempPath()) "primemod-teste-$PID"
 try {
   node --check "$PSScriptRoot\src\app.js"; if ($LASTEXITCODE) { exit 1 }

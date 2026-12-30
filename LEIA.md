@@ -28,7 +28,8 @@ Instala, atualiza, volta e remove o painel e os mods do projeto `modspremiere`. 
 
 ## O que falta para distribuir
 
-1. A chave de verdade em `chave-publica.txt`, igual à de `modspremiere`. Com zeros, o app recusa tudo.
+1. A chave e o certificado do painel, com senhas do dono: `senhas.ps1 chave` e `senhas.ps1 certificado`. A parte pública vai sozinha
+   para `chave-publica.txt`, aqui e em `modspremiere`; depois, `build.ps1` lá. Com zeros, o app recusa tudo.
 2. O endereço das versões em `ORIGEM` (`lib.rs`).
 3. O painel como ZXP assinado, e a prova de que ele abre com o modo de depuração desligado.
 4. Gerar o instalador com `--remap-path-prefix`, para não levar o caminho desta máquina, e ensaiar num Windows limpo.
