@@ -31,6 +31,9 @@ Instala, atualiza, volta e remove o painel e os mods do projeto `modspremiere`. 
 `preparar.ps1` monta o app e os mods a partir do último commit, em `saida/`. `assinar.ps1` pede as duas senhas e deixa o pacote em
 `saida/pacote`. Nenhum dos dois publica. Para instalar de uma pasta: `primemod.exe --de <pasta do pacote>`.
 
+`prova.ps1 ligar | conferir | devolver` instala o pacote no Premiere deste PC com o modo de depuração desligado, e depois devolve a ligação de
+desenvolvimento como estava.
+
 ## O que falta para distribuir
 
 1. A chave e o certificado do painel, com senhas do dono: `senhas.ps1 chave` e `senhas.ps1 certificado`. A parte pública vai sozinha
