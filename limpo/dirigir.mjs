@@ -1,11 +1,10 @@
 // Usa o app instalado como uma pessoa usaria, pela porta de teste do WebView2, e confere cada passo no disco.
 import { spawn } from 'node:child_process'; import fs from 'node:fs'; import path from 'node:path';
 const [exe, pacote, cep, local, saida] = process.argv.slice(2), S = (ms) => new Promise((f) => setTimeout(f, ms)), painel = path.join(cep, 'com.threshold.modspremiere'), inst = path.join(local, 'instalados');
-let porta = 9870, vivo;
+const porta = 9871; let vivo;
 const diz = (ok, t) => console.log((ok ? '  ok    ' : '  RUIM  ') + t), mods = () => (fs.existsSync(inst) ? fs.readdirSync(inst).sort() : []);
 
 async function abrir(args) {
-  porta++;
   const t0 = Date.now(), p = spawn(exe, args, { stdio: 'ignore', env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=' + porta } });
   vivo = p;
   let pg; while (!pg && Date.now() - t0 < 60000) { await S(300); try { pg = (await (await fetch(`http://127.0.0.1:${porta}/json`)).json()).find((x) => x.type === 'page'); } catch { /* ainda subindo */ } }
@@ -17,7 +16,7 @@ async function abrir(args) {
     js: async (x) => { const r = await cdp('Runtime.evaluate', { expression: `(async()=>{${x}})()`, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception.description); return r.result.value; },
     ate: async (x, t, ms = 30000) => { const f = Date.now() + ms; while (Date.now() < f) { if (await a.js('return !!(' + x + ')')) return true; await S(200); } diz(false, 'nao aconteceu: ' + t); return false; },
     foto: async (nome) => fs.writeFileSync(path.join(saida, nome + '.png'), Buffer.from((await cdp('Page.captureScreenshot')).data, 'base64')),
-    fecha: async () => { w.close(); p.kill(); await S(2500); }
+    fecha: async () => { w.close(); p.kill(); for (let i = 0; i < 50; i++) { await S(300); try { await fetch(`http://127.0.0.1:${porta}/json`); } catch { break; } } await S(500); }
   };
   await a.ate(`document.querySelector('#corpo')?.children.length`, 'a tela carregar');
   await a.js(`window.B=(t,em=document)=>[...em.querySelectorAll('button')].find(b=>b.textContent===t); window.L=(n)=>[...document.querySelectorAll('.item')].find(x=>x.querySelector('b').textContent===n)`);

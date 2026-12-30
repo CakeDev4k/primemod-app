@@ -6,6 +6,17 @@ function Add-Linha([string] $t) { Write-Host $t; [IO.File]::AppendAllText($txt, 
 function Show-Item([bool] $ok, [string] $t) { Add-Linha "$(if ($ok) { '  ok    ' } else { '  RUIM  ' })$t" }
 function Get-WebView { foreach ($k in 'HKLM:\SOFTWARE\WOW6432Node', 'HKCU:\Software') { $v = (Get-ItemProperty "$k\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}" -ErrorAction SilentlyContinue).pv; if ($v -and $v -ne '0.0.0.0') { return $v } } }
 function Test-Pacote { & "$fer\node.exe" "$fer\medir.mjs" $pacote 2>&1 | ForEach-Object { "$_" }; $script:recusou = $LASTEXITCODE }
+# Defeito da Area Restrita, nao de um Windows comum: os arquivos do WebView2 vem deste PC, ja atualizados, e o registro vem da
+# imagem antiga e aponta para uma versao que nao esta la. Sem acertar, nenhum app que usa WebView2 abre aqui dentro.
+function Repair-WebView {
+  $k = 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate'; $id = '{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'; $d = "${env:ProgramFiles(x86)}\Microsoft\EdgeWebView\Application"
+  $diz = Get-WebView; if (!$diz -or (Test-Path "$d\$diz\msedgewebview2.exe")) { return }
+  $tem = Get-ChildItem $d -Directory -ErrorAction SilentlyContinue | Where-Object { Test-Path "$($_.FullName)\msedgewebview2.exe" } | Select-Object -Last 1
+  if (!$tem) { return }
+  foreach ($c in 'Clients', 'ClientState') { Set-ItemProperty "$k\$c\$id" pv $tem.Name }
+  Set-ItemProperty "$k\ClientState\$id" EBWebView $tem.FullName
+  "  a Area Restrita dizia ter o WebView2 $diz, mas tem o $($tem.Name): registro acertado aqui dentro"
+}
 # Basta saber se o Windows deixa o processo nascer: ele e encerrado em seguida.
 function Test-Instalador {
   $c = "$env:TEMP\prova-$([guid]::NewGuid().ToString('N')).exe"; Copy-Item $exe.FullName $c
@@ -18,6 +29,7 @@ function Get-Atalho { @(Get-ChildItem "$env:APPDATA\Microsoft\Windows\Start Menu
 [Console]::OutputEncoding = [Text.Encoding]::UTF8  # as mensagens do node vem com acento
 try {
   Add-Linha "Windows $([Environment]::OSVersion.Version), WebView2 antes: $(if ($w = Get-WebView) { $w } else { 'nao tem' })"
+  Repair-WebView | ForEach-Object { Add-Linha $_ }
   $exe = @(Get-ChildItem $pacote -Filter 'PrimeMod_*_x64-setup.exe')[0]
   $n = Get-Protecao; Add-Linha "Controle Inteligente de Aplicativos: $(@('desligado', 'ligado', 'em avaliacao')[$n])"
   if ($n) {
@@ -51,6 +63,8 @@ try {
   Show-Item ([bool](Get-WebView)) "WebView2 depois: $(Get-WebView)"
 
   Add-Linha 'App'
+  # Aqui tudo roda como administrador, e assim o WebView2 so aceita a porta de teste vinda do registro da maquina.
+  $k = 'HKLM:\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments'; [void](New-Item $k -Force); Set-ItemProperty $k 'primemod.exe' '--remote-debugging-port=9871'
   & "$fer\node.exe" "$fer\dirigir.mjs" "$onde\primemod.exe" $pacote "$env:APPDATA\Adobe\CEP\extensions" "$env:LOCALAPPDATA\ThresholdMods" $res 2>&1 | ForEach-Object { Add-Linha "$_" }
   if ($LASTEXITCODE) { Show-Item $false "o teste do app parou (codigo $LASTEXITCODE)" }
 

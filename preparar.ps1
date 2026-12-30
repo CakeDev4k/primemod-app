@@ -14,8 +14,9 @@ git clone -q --local --no-hardlinks $Projeto "$saida\mods"; Test-Saida 'git clon
 if ((Get-Content "$saida\mods\chave-publica.txt" -Raw).Trim() -ne (Get-Content "$PSScriptRoot\chave-publica.txt" -Raw).Trim()) { throw 'O app e os mods estao com chaves diferentes' }
 $v = (Get-Content "$PSScriptRoot\src-tauri\tauri.conf.json" -Raw | ConvertFrom-Json).version
 
-# O caminho desta maquina iria dentro do .exe, nas mensagens de erro do Rust.
-$env:CARGO_ENCODED_RUSTFLAGS = @("--remap-path-prefix=$HOME=.", '-Clink-arg=/PDBALTPATH:%_PDB%') -join [char]0x1F
+# O caminho desta maquina iria dentro do .exe, nas mensagens de erro do Rust. E o Visual C++ vai embutido (crt-static):
+# sem isso o app nem abre num Windows que nunca teve o VCRUNTIME140.dll.
+$env:CARGO_ENCODED_RUSTFLAGS = @("--remap-path-prefix=$HOME=.", '-Ctarget-feature=+crt-static', '-Clink-arg=/PDBALTPATH:%_PDB%') -join [char]0x1F
 Push-Location $PSScriptRoot
 try { node $Tauri build -- --offline; Test-Saida 'tauri build' } finally { Pop-Location; Remove-Item Env:CARGO_ENCODED_RUSTFLAGS }
 $rel = "$PSScriptRoot\src-tauri\target\release"
@@ -25,7 +26,9 @@ Copy-Item "$rel\bundle\nsis\PrimeMod_${v}_x64-setup.exe" $saida
 Remove-Item -LiteralPath "$saida\mods\nativo\target" -Recurse -Force
 
 $chave = (Get-Content "$PSScriptRoot\chave-publica.txt" -Raw).Trim()
-foreach ($f in @("$rel\primemod.exe", "$saida\mods\bin\motor.dll", "$saida\mods\bin\carregar.exe") + (Get-ChildItem "$saida\mods\bin\mods\*.dll").FullName) {
+$feitos = @("$rel\primemod.exe", "$saida\mods\bin\motor.dll", "$saida\mods\bin\carregar.exe") + (Get-ChildItem "$saida\mods\bin\mods\*.dll").FullName
+node "$PSScriptRoot\depende.mjs" @feitos; Test-Saida 'depende.mjs'
+foreach ($f in $feitos) {
   $b = [IO.File]::ReadAllBytes($f)
   foreach ($c in [Text.Encoding]::Latin1, [Text.Encoding]::Unicode) { if ($c.GetString($b).IndexOf("Users\$env:USERNAME", [StringComparison]::OrdinalIgnoreCase) -ge 0) { throw "$f leva o caminho desta maquina" } }
   if ($f -match 'primemod\.exe|motor\.dll' -and !([Text.Encoding]::Latin1.GetString($b).Contains($chave))) { throw "$f nao tem a chave publica" }
