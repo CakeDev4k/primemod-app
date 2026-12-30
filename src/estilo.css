@@ -64,3 +64,77 @@ dialog label { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
 dialog input { accent-color: var(--accent); }
 .dupla { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
 @media (max-width: 560px) { .versao { display: none; } header { flex-wrap: wrap; } }
+
+/* ------------------------------------------------------------ abas e "O que muda" */
+#abas { display: flex; flex: none; gap: 22px; margin: 0 20px 12px; border-bottom: 1px solid var(--line); }
+#abas button { padding: 6px 2px 9px; margin-bottom: -1px; border-bottom: 2px solid transparent; color: var(--muted); font-weight: 600; }
+#abas button:hover { color: var(--text); }
+#abas [aria-selected=true] { border-color: var(--accent); color: var(--text); }
+.ver { flex: none; min-height: 28px; padding: 0 9px; border-radius: 6px; color: var(--soft); font-size: 12px; text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
+.ver:hover { background: rgba(255, 255, 255, .07); color: var(--text); }
+#ver { display: flex; gap: 18px; padding: 2px 20px 0; overflow: hidden; }
+#lista { flex: none; width: 178px; overflow-y: auto; padding-bottom: 16px; }
+#lista button { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 40px; padding: 7px 10px; border-radius: 8px; color: var(--muted); text-align: left; line-height: 1.25; }
+#lista button:hover { background: rgba(255, 255, 255, .05); color: var(--text); }
+#lista [aria-current=true] { background: var(--raised); color: var(--text); font-weight: 600; }
+#lista [aria-current=true] .svg { color: #ff8a8a; }
+#cena { flex: 1; min-width: 0; overflow-y: auto; padding: 0 2px 20px; }
+.topo { display: flex; align-items: flex-start; gap: 14px; min-height: 66px; padding-bottom: 12px; }
+#cena h2 { padding: 0 0 3px; font-size: 20px; line-height: 1.2; color: var(--text); }
+#cena-fala { color: var(--soft); text-wrap: pretty; }
+#palco { position: relative; aspect-ratio: 16 / 9; border: 1px solid var(--line); border-radius: 12px; background: #070708; overflow: hidden; }
+#palco svg { display: block; width: 100%; height: 100%; font-family: Inter, "Segoe UI", system-ui, sans-serif; }
+#palco svg.entra { animation: entra .35s ease-out; }
+@keyframes entra { from { opacity: 0; } }
+#pausa { position: absolute; right: 8px; bottom: 8px; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; background: rgba(5, 5, 5, .82); opacity: 0; }
+#palco:hover #pausa, #pausa:focus-visible, #pausa.parado { opacity: 1; }
+#pausa::before { content: ''; width: 9px; height: 11px; border: solid #fff; border-width: 0 3px; }
+#pausa.parado::before { width: 0; height: 0; border-width: 6px 0 6px 10px; border-color: transparent transparent transparent #fff; }
+#lados { display: flex; gap: 8px; margin-top: 10px; }
+#lados button { position: relative; flex: 1; height: 38px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--muted); font-weight: 600; overflow: hidden; }
+#lados button:hover { color: var(--text); }
+#lados i { position: absolute; left: 0; bottom: 0; width: 100%; height: 3px; background: #8a8a93; transform: scaleX(0); transform-origin: left; }
+#lados [aria-pressed=true] { border-color: var(--line-strong); background: var(--raised); color: var(--text); }
+#lado-com[aria-pressed=true] { border-color: var(--accent); background: #2b1113; }
+#lado-com i { background: var(--accent-hover); }
+#cena-legenda { min-height: 24px; margin-top: 12px; font-size: 15px; font-weight: 600; color: var(--soft); }
+#cena-legenda.com { color: var(--text); }
+#cena h3 { margin-top: 14px; font-size: 12px; font-weight: 600; color: var(--muted); }
+#passos { margin: 6px 0 0 18px; color: var(--soft); }
+#passos li { padding: 2px 0 2px 4px; }
+#passos li::marker { color: var(--accent-hover); font-weight: 600; }
+@media (max-width: 640px) {
+  #ver { flex-direction: column; gap: 10px; }
+  #lista { display: flex; gap: 4px; width: 100%; padding-bottom: 4px; overflow-x: auto; }
+  #lista::-webkit-scrollbar { height: 4px; }
+  #lista button { flex: none; width: auto; min-height: 34px; white-space: nowrap; }
+}
+@media (prefers-reduced-motion: reduce) { #palco svg.entra { animation: none; } }
+
+/* ------------------------------------------------------------ instalação */
+#instala { width: min(340px, calc(100vw - 32px)); padding: 34px 26px 26px; border-radius: 16px; text-align: center; outline: none; animation: surge .22s ease-out; }
+#instala::backdrop { background: rgba(5, 5, 5, .82); }
+.selo { position: relative; width: 120px; height: 120px; margin: 0 auto 22px; }
+.selo > * { position: absolute; inset: 0; margin: auto; overflow: visible; }
+.selo circle, .selo path.certo { fill: none; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+.selo .trilho { stroke: rgba(255, 255, 255, .1); }
+.selo .anel { stroke: var(--accent-hover); stroke-dasharray: 1; transition: stroke .3s; }
+.selo .onda { stroke: var(--ok); stroke-width: 3; opacity: 0; transform-origin: 60px 60px; }
+.selo .certo { stroke: var(--ok); stroke-width: 7; stroke-dasharray: 1; stroke-dashoffset: 1; opacity: 0; }
+.selo > .svg { width: 42px; height: 42px; color: #ff8a8a; animation: respira 1.6s ease-in-out infinite; }
+#instala .fala { min-height: 66px; }
+#instala h2 { justify-content: center; padding: 0 0 5px; font-size: 19px; }
+#instala p { text-wrap: balance; white-space: pre-line; }
+#instala .selo, #instala .fala { transform: translateY(20px); transition: transform .35s cubic-bezier(.3, .8, .4, 1); }
+#instala.pronto .selo, #instala.pronto .fala { transform: none; }
+#instala .menor { min-width: 130px; margin-top: 18px; visibility: hidden; }
+#instala.pronto .menor { visibility: visible; animation: entra .3s .35s backwards; }
+#instala.pronto .fala { animation: entra .35s ease-out; }
+#instala.pronto .anel { stroke: var(--ok); }
+#instala.pronto .onda { animation: onda .8s ease-out; }
+#instala.pronto .certo { opacity: 1; stroke-dashoffset: 0; transition: stroke-dashoffset .4s .12s cubic-bezier(.3, .8, .4, 1); }
+#instala.pronto .selo > .svg { opacity: 0; transform: scale(.4); animation: none; transition: opacity .15s, transform .2s; }
+@keyframes surge { from { opacity: 0; transform: scale(.94); } }
+@keyframes respira { 50% { transform: scale(.9); } }
+@keyframes onda { from { opacity: .7; transform: scale(1); } to { opacity: 0; transform: scale(1.4); } }
+@media (prefers-reduced-motion: reduce) { #instala, #instala * { animation: none !important; transition: none !important; } }

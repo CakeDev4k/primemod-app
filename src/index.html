@@ -7,10 +7,23 @@
 </head>
 <body>
   <header><h1>PrimeMod</h1><span id="premiere"></span><button type="button" id="buscar" class="menor">Procurar atualizações</button></header>
+  <nav id="abas" role="tablist"><button type="button" role="tab" id="aba-mods" aria-controls="corpo" aria-selected="true">Mods</button><button type="button" role="tab" id="aba-ver" aria-controls="ver" aria-selected="false">O que muda</button></nav>
   <main id="corpo" aria-live="polite"></main>
+  <main id="ver" hidden>
+    <nav id="lista" aria-label="Mods"></nav>
+    <section id="cena">
+      <div class="topo"><div class="cresce"><h2 id="cena-nome"></h2><p id="cena-fala"></p></div><span id="cena-acao"></span></div>
+      <div id="palco"><svg viewBox="0 0 640 360" role="img" aria-labelledby="cena-legenda"></svg><button type="button" id="pausa"></button></div>
+      <div id="lados"><button type="button" id="lado-sem"><i></i><span>Sem o mod</span></button><button type="button" id="lado-com"><i></i><span>Com o mod</span></button></div>
+      <p id="cena-legenda"></p>
+      <h3>Como usar</h3><ol id="passos"></ol>
+    </section>
+  </main>
   <footer id="pe" hidden><span id="recado" role="status"></span><span id="barra" hidden><i></i></span></footer>
   <dialog id="pergunta"><form method="dialog"><h2></h2><p></p><label hidden><input type="checkbox"><span></span></label><div class="dupla"><button value="" class="menor">Cancelar</button><button value="sim" class="menor forte"></button></div></form></dialog>
   <script src="icones.js"></script>
+  <script src="demo.js"></script>
+  <script src="instala.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

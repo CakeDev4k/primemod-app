@@ -28,16 +28,24 @@
     desenhar();
     if (e.recado) recado(e.recado, 'ruim');
   }
-  async function fazer(comeco, comando, dados, fim) {
+  async function fazer(comeco, comando, dados, fim, cena) {
     if (ocupado) return;
     ocupado = true; recado(comeco); desenhar();
     let erro = '';
     try { await invoke(comando, dados); } catch (x) { erro = String(x); }
     ocupado = false; $('#barra').hidden = true;
     try { grava = await invoke('gravador'); await ler(); } catch (x) { erro = erro || String(x); }
+    if (cena) { if (erro) Instala.fecha(); else await Instala.termina(...cena); }
     recado(erro || fim, erro ? 'ruim' : 'bom');
   }
-  const instalar = (ids, painel, um) => fazer('Baixando e conferindo…', 'instalar', { ids, painel }, um ? 'Pronto. Abra o Premiere: Window > Extensions > PrimeMod' : 'Tudo atualizado');
+  function instalar(ids, painel, um) {
+    if (ocupado) return;
+    const m = !painel && ids.length === 1 && e.mods.find((x) => x.id === ids[0]), onde = 'Abra o Premiere e vá em Window > Extensions > PrimeMod';
+    const [vai, foi] = { ausente: ['Instalando', 'Instalado'], estragado: ['Consertando', 'Consertado'] }[m ? m.item.situacao : um ? 'ausente' : ''] || ['Atualizando', 'Atualizado'];
+    Instala.comeca(vai + '…', m ? m.nome : 'Baixando e conferindo cada arquivo');
+    return fazer('Baixando e conferindo…', 'instalar', { ids, painel }, um ? 'Pronto. ' + onde : 'Tudo atualizado',
+      m ? [foi, m.nome + ' ' + m.nova + (um ? '. Ligue no painel, dentro do Premiere' : ''), true] : um ? ['Tudo pronto', 'Abra o Premiere e vá em\nWindow > Extensions > PrimeMod'] : ['Tudo atualizado', 'A versão anterior ficou guardada', true]);
+  }
 
   // ------------------------------------------------------------ peças
 
@@ -59,11 +67,12 @@
   addEventListener('click', fechar);
   addEventListener('keydown', (v) => { if (v.key === 'Escape') fechar(); });
 
-  function linha({ icone, nome, texto, alerta, item, nova, por, opcoes }) {
+  function linha({ icone, nome, texto, alerta, item, nova, por, opcoes, demo }) {
     const l = el('div', 'item'), q = el('span', 'quadro' + (['ok', 'desenvolvimento'].includes(item.situacao) ? ' posto' : '')), x = el('div', 'cresce');
     q.append(Icones.icone(icone)); x.append(el('b', '', nome), el('small', '', texto));
     if (alerta) x.append(el('small', 'alerta', alerta));
     l.append(q, x);
+    if (demo) { const b = el('button', 'ver', 'Ver'); b.setAttribute('aria-label', 'Ver o que muda com ' + nome); b.onclick = () => { escolher(demo); aba(true); }; l.append(b); }
     if (item.versao) l.append(el('span', 'versao', nova && item.situacao === 'ok' ? item.versao + ' → ' + nova : item.versao));
     if (por && nova) { const b = botao({ ausente: 'Instalar', estragado: 'Consertar' }[item.situacao] || 'Atualizar', por, 'menor' + (item.situacao === 'ausente' ? '' : ' forte')); b.setAttribute('aria-label', b.textContent + ' ' + nome); l.append(b); }
     if (opcoes && opcoes.length) l.append(mais(opcoes));
@@ -116,7 +125,7 @@
       texto: { ausente: 'Ainda não instalado', desenvolvimento: 'Ligado à pasta do projeto: o app não mexe nele', estragado: 'O Premiere o abriria vazio', ok: 'Onde você liga, desliga e ajusta os mods' }[p.situacao],
       alerta: p.situacao === 'estragado' ? 'Arquivos incompletos ou trocados' : '', opcoes: volta('O painel', null, p) })];
     if (p.situacao !== 'ausente') {
-      const g = linha({ icone: 'elo', nome: 'Gravador do Parenting', item: { situacao: grava === 'sim' ? 'ok' : 'ausente' }, texto: grava === 'sim' ? 'Instalado' : grava === 'sem-cc' ? 'Precisa do aplicativo Creative Cloud. O resto funciona sem ele' : 'Só para usar o Parenting. Entra pelo instalador da Adobe',
+      const g = linha({ demo: 'parenting', icone: 'elo', nome: 'Gravador do Parenting', item: { situacao: grava === 'sim' ? 'ok' : 'ausente' }, texto: grava === 'sim' ? 'Instalado' : grava === 'sem-cc' ? 'Precisa do aplicativo Creative Cloud. O resto funciona sem ele' : 'Só para usar o Parenting. Entra pelo instalador da Adobe',
         opcoes: grava === 'sim' ? [['Remover', () => fazer('Removendo…', 'por_gravador', { tirar: true }, 'Gravador removido')]] : [] });
       if (grava === 'nao') g.append(botao('Instalar', () => fazer('Instalando pelo Creative Cloud…', 'por_gravador', { tirar: false }, 'Gravador instalado')));
       base.push(g);
@@ -124,7 +133,7 @@
     if (e.mods.length || p.situacao !== 'ausente') secao(c, 'Base', 'peca', base);
     else c.append(el('p', 'vazio', 'Clique em Procurar atualizações para ver os mods'));
     for (const [g, nome, icone] of Icones.GRUPOS) secao(c, nome, icone, e.mods.filter((m) => Icones.doMod(m).grupo === g).map((m) => linha({
-      icone: Icones.doMod(m).icone, nome: m.nome, texto: m.resumo, alerta: alertaDe(m), item: m.item, nova: m.nova, por: () => porMod(m),
+      demo: Demo.MODS[m.id] ? m.id : '', icone: Icones.doMod(m).icone, nome: m.nome, texto: m.resumo, alerta: alertaDe(m), item: m.item, nova: m.nova, por: () => porMod(m),
       opcoes: m.item.situacao === 'ausente' || m.item.situacao === 'desenvolvimento' ? [] : [...volta(m.nome, m.id, m.item), ['Remover', () => tirar(m)]] })));
 
     if (['ok', 'estragado'].includes(p.situacao)) c.append(botao('Remover o PrimeMod', async () => {
@@ -132,9 +141,44 @@
       if (r.sim) fazer('Removendo…', 'remover_tudo', { escolhas: r.marcado }, 'PrimeMod removido');
     }, 'texto'));
     c.scrollTop = onde;
+    desenharVer();
   }
 
-  listen('andamento', ({ payload: [feito, total] }) => { $('#barra').hidden = false; $('#barra i').style.width = (total ? feito / total * 100 : 0) + '%'; });
+  // ------------------------------------------------------------ o que muda
+
+  let escolhido = '', eraCom = null;
+  const toca = Demo.tocador($('#palco svg'), ({ com, pausado, p }) => {
+    $(com ? '#lado-com i' : '#lado-sem i').style.transform = `scaleX(${p})`; $(com ? '#lado-sem i' : '#lado-com i').style.transform = 'scaleX(0)';
+    const b = $('#pausa'), rot = pausado ? 'Continuar' : 'Pausar'; if (b.getAttribute('aria-label') !== rot) { b.setAttribute('aria-label', rot); b.className = pausado ? 'parado' : ''; }
+    if (com === eraCom) return;
+    eraCom = com; $('#lado-sem').setAttribute('aria-pressed', !com); $('#lado-com').setAttribute('aria-pressed', com);
+    $('#cena-legenda').textContent = Demo.MODS[escolhido][com ? 'com' : 'sem']; $('#cena-legenda').className = com ? 'com' : '';
+  });
+  // Só o que a lista oferece; o Parenting não é um mod, vem no painel. Mod sem cena fica só na aba Mods.
+  const comCena = () => [...Icones.GRUPOS.flatMap(([g]) => e.mods.filter((m) => Icones.doMod(m).grupo === g && Demo.MODS[m.id])), { id: 'parenting', nome: Demo.MODS.parenting.nome, icone: Demo.MODS.parenting.icone }];
+  function escolher(id) {
+    if (escolhido !== id) { escolhido = id; eraCom = null; const d = Demo.MODS[id]; $('#cena-fala').textContent = d.fala; $('#passos').replaceChildren(...d.passos.map((x) => el('li', '', x))); $('#cena').scrollTop = 0; toca.abrir(id); }
+    desenharVer();
+  }
+  function desenharVer() {
+    if (!e) return;
+    const todos = comCena(), foco = document.activeElement && document.activeElement.dataset.id;
+    if (!todos.some((m) => m.id === escolhido)) return escolher(todos[0].id);
+    $('#lista').replaceChildren(...todos.map((m) => { const b = el('button'); b.dataset.id = m.id; b.setAttribute('aria-current', m.id === escolhido); b.append(Icones.icone(m.icone || 'peca'), el('span', '', m.nome)); b.onclick = () => escolher(m.id); return b; }));
+    if (foco) { const b = $('#lista [data-id="' + foco + '"]'); if (b) b.focus(); }
+    $('#lista [aria-current=true]').scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    const m = todos.find((x) => x.id === escolhido), a = $('#cena-acao'); $('#cena-nome').textContent = m.nome; a.textContent = '';
+    if (!m.item) a.append(el('span', 'versao', 'Vem no painel'));
+    else if (m.item.situacao === 'ausente') { if (m.nova) { const b = botao('Instalar', () => porMod(m), 'menor forte'); if (e.aberto) b.title = 'Feche o Premiere para instalar'; a.append(b); } }
+    else a.append(el('span', 'versao', m.item.situacao === 'estragado' ? 'Precisa de conserto' : 'Instalado'));
+  }
+  function aba(ver) { $('#corpo').hidden = ver; $('#ver').hidden = !ver; $('#aba-mods').setAttribute('aria-selected', !ver); $('#aba-ver').setAttribute('aria-selected', ver); toca.ver(ver && !document.hidden); }
+  $('#aba-mods').onclick = () => aba(false); $('#aba-ver').onclick = () => { if (e) aba(true); };
+  $('#abas').onkeydown = (v) => { if (v.key === 'ArrowLeft' || v.key === 'ArrowRight') { const b = $(v.key === 'ArrowLeft' ? '#aba-mods' : '#aba-ver'); b.click(); b.focus(); } };
+  $('#lado-sem').onclick = () => toca.lado(false); $('#lado-com').onclick = () => toca.lado(true); $('#pausa').onclick = () => toca.pausar();
+  document.addEventListener('visibilitychange', () => toca.ver(!$('#ver').hidden && !document.hidden));
+
+  listen('andamento', ({ payload: [feito, total] }) => { Instala.andamento(feito, total); $('#barra').hidden = false; $('#barra i').style.width = (total ? feito / total * 100 : 0) + '%'; });
   $('#buscar').onclick = async () => { recado('Procurando…'); try { await ler(true); if (!e.recado) recado(e.mods.some((m) => m.nova && m.item.situacao !== 'ausente') || (e.painel_novo && e.painel.situacao !== 'ausente') ? '' : 'Nada novo', 'bom'); } catch (x) { recado(String(x), 'ruim'); } };
   // Só para perceber que o Premiere abriu ou fechou; menu ou pergunta aberta não some por causa disso.
   setInterval(async () => { if (!e || ocupado || document.hidden || document.querySelector('.menu, dialog[open]')) return; try { const n = await invoke('estado', { buscar: false }); if (!ocupado && n.aberto !== e.aberto) { e = n; desenhar(); } } catch (x) { /* tenta de novo */ } }, 4000);
