@@ -9,6 +9,8 @@ pub struct Faixa { pub de: Option<String>, pub ate: Option<String>, #[serde(defa
 pub struct Mod {
     pub id: String, pub nome: String, pub resumo: String, pub autor: String, pub versao: String,
     #[serde(default)] pub grupo: String, #[serde(default)] pub icone: String, pub premiere: Faixa, pub lacre: String,
+    /// O efeito de vídeo que vem com o mod, se tem.
+    #[serde(default)] pub efeito: String,
 }
 #[derive(Deserialize, Serialize, Clone)]
 pub struct Painel { pub versao: String, pub arquivos: BTreeMap<String, String> }
@@ -31,6 +33,8 @@ pub fn caminho_certo(c: &str) -> bool {
         !p.is_empty() && !p.starts_with('.') && !p.ends_with('.') && !reservado && p.bytes().all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b))
     })
 }
+/// Vira pasta e arquivo na pasta de efeitos da Adobe.
+pub fn nome_de_efeito(n: &str) -> bool { !n.is_empty() && n.len() <= 40 && n.bytes().all(|b| b.is_ascii_alphanumeric()) && caminho_certo(n) }
 fn hash_certo(h: &str) -> bool { h.len() == 64 && h.bytes().all(|b| b.is_ascii_hexdigit()) }
 
 pub fn ler(chave: &str, texto: &[u8], assinatura: &[u8], ultima: u64) -> Result<Lista, String> {
@@ -39,7 +43,7 @@ pub fn ler(chave: &str, texto: &[u8], assinatura: &[u8], ultima: u64) -> Result<
     if l.tipo != "primemod-lista" { return Err("O arquivo recebido não é a lista de mods".into()); }
     // Uma lista velha, mesmo verdadeira, traria de volta um mod retirado.
     if l.numero < ultima { return Err("A lista recebida é mais antiga que a última. Nada foi mudado".into()); }
-    let certa = l.mods.iter().all(|m| id_certo(&m.id) && hash_certo(&m.lacre))
+    let certa = l.mods.iter().all(|m| id_certo(&m.id) && hash_certo(&m.lacre) && (m.efeito.is_empty() || nome_de_efeito(&m.efeito)))
         && !l.painel.arquivos.is_empty() && l.painel.arquivos.iter().all(|(c, h)| caminho_certo(c) && hash_certo(h))
         && l.app.as_ref().map_or(true, |a| caminho_certo(&a.arquivo) && !a.arquivo.contains('/') && a.arquivo.ends_with(".exe") && hash_certo(&a.sha256));
     if !certa { return Err("A lista de mods tem um nome que não serve".into()); }
@@ -60,7 +64,7 @@ pub fn ler_lacre(chave: &str, id: &str, texto: &[u8], assinatura: &[u8]) -> Opti
             "sha256" => "mod.dll",
             _ => match n.strip_prefix("arquivo:") { Some(a) => a, None => continue },
         };
-        if !caminho_certo(arquivo) || arquivo.contains('/') || !hash_certo(v) { return None; }
+        if !caminho_certo(arquivo) || arquivo.contains('/') || !hash_certo(v) || arquivo.strip_suffix(".aex").is_some_and(|n| !nome_de_efeito(n)) { return None; }
         l.arquivos.insert(arquivo.into(), v.into());
     }
     (dono == id && !l.versao.is_empty() && l.arquivos.contains_key("mod.dll")).then_some(l)
@@ -74,5 +78,6 @@ mod testes {
         for c in ["js/painel.js", "META-INF/signatures.xml", "mimetype", "bin/motor.dll"] { assert!(caminho_certo(c), "{c}"); }
         for c in ["", "../x", "a/../b", "/x", "C:/x", "a\\b", "a//b", "a/", ".oculto", "con", "js/NUL.txt", "com1.js", "fim.", "a b"] { assert!(!caminho_certo(c), "{c}"); }
         assert!(id_certo("premiere-curvas") && !id_certo("../x") && !id_certo("A") && !id_certo("") && !id_certo("1a"));
+        assert!(nome_de_efeito("PuppetPrime") && !["", "..", "a/b", "a\\b", "a.b", "a b", "nul"].iter().any(|n| nome_de_efeito(n)));
     }
 }

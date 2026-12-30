@@ -54,9 +54,13 @@ impl Troca {
     }
     /// Antes de qualquer troca, quem chama já passou por `recuperar`.
     pub fn por(&self, conserto: bool) -> Result<(), String> { self.livre()?; self.andar(self.passos_por(conserto)) }
-    pub fn voltar(&self) -> Result<(), String> {
+    pub fn pode_voltar(&self) -> Result<(), String> {
         self.livre()?;
         if !self.guardado.exists() || !self.atual.exists() { return Err("Não há versão anterior guardada".into()); }
+        Ok(())
+    }
+    pub fn voltar(&self) -> Result<(), String> {
+        self.pode_voltar()?;
         self.andar(self.passos_voltar())
     }
     pub fn remover(&self) -> Result<(), String> {

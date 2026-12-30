@@ -42,7 +42,8 @@
     if (ocupado) return;
     const m = !painel && ids.length === 1 && e.mods.find((x) => x.id === ids[0]), onde = 'Abra o Premiere e vá em Window > Extensions > PrimeMod';
     const [vai, foi] = { ausente: ['Instalando', 'Instalado'], estragado: ['Consertando', 'Consertado'] }[m ? m.item.situacao : um ? 'ausente' : ''] || ['Atualizando', 'Atualizado'];
-    Instala.comeca(vai + '…', m ? m.nome : 'Baixando e conferindo cada arquivo');
+    const pede = ids.some((id) => { const x = e.mods.find((y) => y.id === id); return x && x.efeito; });
+    Instala.comeca(vai + '…', (m ? m.nome : 'Baixando e conferindo cada arquivo') + (pede ? '. O Windows pode pedir a permissão de administrador' : ''));
     return fazer('Baixando e conferindo…', 'instalar', { ids, painel }, um ? 'Pronto. ' + onde : 'Tudo atualizado',
       m ? [foi, m.nome + ' ' + m.nova + (um ? '. Ligue no painel, dentro do Premiere' : ''), true] : um ? ['Tudo pronto', 'Abra o Premiere e vá em\nWindow > Extensions > PrimeMod'] : ['Tudo atualizado', 'A versão anterior ficou guardada', true]);
   }
@@ -87,7 +88,7 @@
   // ------------------------------------------------------------ tela
 
   const v2 = () => e.premiere.split('.').slice(0, 2).join('.');
-  const alertaDe = (m) => (m.item.situacao === 'estragado' ? 'Arquivos incompletos ou trocados' : m.premiere === 'nao' ? 'Não funciona no Premiere ' + v2() : m.premiere === 'testar' ? 'Ainda não testado no Premiere ' + v2() : '');
+  const alertaDe = (m) => (m.item.situacao === 'estragado' ? 'Arquivos incompletos ou trocados' + (m.efeito ? ', ou falta o efeito dele' : '') : m.premiere === 'nao' ? 'Não funciona no Premiere ' + v2() : m.premiere === 'testar' ? 'Ainda não testado no Premiere ' + v2() : '');
 
   async function porMod(m) {
     if (m.premiere && m.item.situacao === 'ausente') {
@@ -97,7 +98,7 @@
     instalar([m.id], false, true);
   }
   async function tirar(m) {
-    const r = await perguntar('Remover ' + m.nome + '?', 'As suas escolhas ficam guardadas para se você instalar de novo.', 'Remover');
+    const r = await perguntar('Remover ' + m.nome + '?', 'As suas escolhas ficam guardadas para se você instalar de novo.' + (m.efeito ? ' O efeito dele sai junto, com a permissão de administrador: nos projetos que já o usam, o Premiere vai dizer que ele falta.' : ''), 'Remover');
     if (r.sim) fazer('Removendo…', 'remover', { id: m.id }, m.nome + ' removido');
   }
   const volta = (nome, id, item) => (item.anterior ? [['Voltar para a ' + item.anterior, () => fazer('Voltando…', 'voltar', { id }, nome + ' voltou para a ' + item.anterior)]] : []);
@@ -137,7 +138,7 @@
       opcoes: m.item.situacao === 'ausente' || m.item.situacao === 'desenvolvimento' ? [] : [...volta(m.nome, m.id, m.item), ['Remover', () => tirar(m)]] })));
 
     if (['ok', 'estragado'].includes(p.situacao)) c.append(botao('Remover o PrimeMod', async () => {
-      const r = await perguntar('Remover o PrimeMod?', 'Saem o painel e todos os mods. Os seus projetos não mudam.' + (grava === 'sim' ? ' Remova antes o gravador do Parenting.' : ''), 'Remover tudo', 'Apagar também as minhas escolhas');
+      const r = await perguntar('Remover o PrimeMod?', 'Saem o painel e todos os mods. Os seus projetos não mudam.' + e.mods.filter((m) => m.efeito && m.item.situacao !== 'ausente').map((m) => ` O efeito do ${m.nome} também sai, com a permissão de administrador, e os projetos que o usam ficam sem ele.`).join('') + (grava === 'sim' ? ' Remova antes o gravador do Parenting.' : ''), 'Remover tudo', 'Apagar também as minhas escolhas');
       if (r.sim) fazer('Removendo…', 'remover_tudo', { escolhas: r.marcado }, 'PrimeMod removido');
     }, 'texto'));
     c.scrollTop = onde;

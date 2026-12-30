@@ -3,17 +3,23 @@ use super::*;
 use crate::assinatura::teste::{par, Par};
 use std::cell::Cell;
 
-thread_local!(static ABERTO: Cell<bool> = const { Cell::new(false) });
+thread_local! {
+    static ABERTO: Cell<bool> = const { Cell::new(false) };
+    static RECUSA: Cell<bool> = const { Cell::new(false) };
+    static PEDIDOS: Cell<usize> = const { Cell::new(0) }; // quantas vezes o Windows perguntaria
+}
 const A: &str = "premiere-a";
 const B: &str = "premiere-b";
+const C: &str = "premiere-c"; // o que traz um efeito
 
 struct Mesa { d: tempfile::TempDir, k: Par, n: Nucleo }
 fn por(f: PathBuf, b: &[u8]) -> String { std::fs::create_dir_all(f.parent().unwrap()).unwrap(); std::fs::write(f, b).unwrap(); sha256(b) }
 fn mesa() -> Mesa {
-    ABERTO.with(|a| a.set(false));
+    ABERTO.with(|a| a.set(false)); RECUSA.with(|a| a.set(false)); PEDIDOS.with(|a| a.set(0));
     let (d, k) = (tempfile::tempdir().unwrap(), par());
     let p = |s: &str| d.path().join(s);
-    let n = Nucleo { cep: p("cep"), local: p("local"), remoto: p("remoto"), chave: k.1.clone(), origem: Origem::Pasta(p("pacote")), aberto: || ABERTO.with(|a| a.get()), premiere: Some([27, 0, 1]) };
+    let n = Nucleo { cep: p("cep"), local: p("local"), remoto: p("remoto"), chave: k.1.clone(), origem: Origem::Pasta(p("pacote")), aberto: || ABERTO.with(|a| a.get()), premiere: Some([27, 0, 1]), efeitos: p("efeitos"),
+        elevar: |n, por, tirar| { PEDIDOS.with(|a| a.set(a.get() + 1)); if RECUSA.with(|a| a.get()) { Err(efeito::RECUSADO.into()) } else { efeito::fazer(&n.chave, &n.efeitos, por, tirar).map_err(efeito::motivo) } } };
     Mesa { d, k, n }
 }
 impl Mesa {
@@ -26,9 +32,11 @@ impl Mesa {
         }
         let ms: Vec<_> = mods.iter().map(|(id, v)| {
             let p = self.pacote().join("mods").join(id);
-            let t = format!("primemod-mod 1\nid={id}\nversao={v}\nsha256={}\narquivo:mod.json={}\n", por(p.join("mod.dll"), format!("{id} {v}").as_bytes()), por(p.join("mod.json"), b"{}"));
+            let ef = if *id == C { "EfeitoC" } else { "" };
+            let mais = if ef.is_empty() { String::new() } else { format!("arquivo:{ef}.aex={}\n", por(p.join(format!("{ef}.aex")), format!("efeito {v}").as_bytes())) };
+            let t = format!("primemod-mod 1\nid={id}\nversao={v}\nsha256={}\narquivo:mod.json={}\n{mais}", por(p.join("mod.dll"), format!("{id} {v}").as_bytes()), por(p.join("mod.json"), b"{}"));
             por(p.join("lacre.assinatura"), &self.k.assinar(t.as_bytes()));
-            serde_json::json!({ "id": id, "nome": id, "resumo": "r", "autor": "a", "versao": v, "premiere": { "de": "27.0", "ate": "27.0" }, "lacre": por(p.join("lacre.txt"), t.as_bytes()) })
+            serde_json::json!({ "id": id, "nome": id, "resumo": "r", "autor": "a", "versao": v, "premiere": { "de": "27.0", "ate": "27.0" }, "efeito": ef, "lacre": por(p.join("lacre.txt"), t.as_bytes()) })
         }).collect();
         let app = serde_json::json!({ "versao": "9.0.0", "arquivo": "PrimeMod-9.exe", "sha256": por(self.pacote().join("PrimeMod-9.exe"), b"app") });
         self.assinar(serde_json::json!({ "tipo": "primemod-lista", "numero": numero, "painel": { "versao": painel, "arquivos": arq }, "mods": ms, "app": app }));
@@ -41,6 +49,7 @@ impl Mesa {
     fn ve(&self) -> Estado { let (l, r) = self.n.lista(true); self.n.estado(l.as_ref(), r) }
     fn poe(&self, ids: &[&str]) -> Result<(), String> { self.n.instalar(&ids.iter().map(|s| s.to_string()).collect::<Vec<_>>(), false, &|_, _| {}) }
     fn m(&self, id: &str) -> Item { self.n.item(Some(id)) }
+    fn efeito(&self) -> String { std::fs::read_to_string(self.d.path().join("efeitos/EfeitoC/EfeitoC.aex")).unwrap_or_default() }
     fn sobras(&self) -> Vec<String> { ["local", "remoto"].iter().flat_map(|b| ["preparo", "lixo", "estragado"].map(|p| self.d.path().join(b).join("trocas").join(p))).flat_map(|p| arquivos(&p)).collect() }
 }
 fn i(v: &str, s: &'static str, a: &str) -> Item { Item { versao: v.into(), situacao: s, anterior: a.into() } }
@@ -192,6 +201,91 @@ fn dois_apps_versoes_e_app_novo() {
     assert!(m.n.app_novo().is_err());
 }
 
+fn pedidos() -> usize { PEDIDOS.with(|a| a.replace(0)) }
+fn recusar(v: bool) { RECUSA.with(|a| a.set(v)); }
+
+#[test]
+fn efeito_entra_atualiza_volta_e_sai_com_o_mod() {
+    let m = mesa();
+    m.publicar(1, "1.0.0", &[(A, "1.0.0"), (C, "1.0.0")]);
+    assert_eq!(m.ve().mods.iter().map(|x| x.efeito.as_str()).collect::<Vec<_>>(), ["", "EfeitoC"]);
+    m.poe(&[A]).unwrap();
+    assert_eq!(pedidos(), 0, "quem não traz efeito não pede administrador");
+    m.poe(&[C]).unwrap();
+    assert_eq!((m.efeito().as_str(), m.m(C), pedidos()), ("efeito 1.0.0", i("1.0.0", "ok", ""), 1));
+    m.publicar(2, "1.0.0", &[(A, "1.1.0"), (C, "1.1.0")]); m.ve(); m.poe(&[A, C]).unwrap();
+    assert_eq!((m.efeito().as_str(), m.m(C), pedidos()), ("efeito 1.1.0", i("1.1.0", "ok", "1.0.0"), 1));
+    m.n.voltar(Some(C)).unwrap();
+    assert_eq!((m.efeito().as_str(), m.m(C), pedidos()), ("efeito 1.0.0", i("1.0.0", "ok", "1.1.0"), 1));
+    m.n.voltar(Some(A)).unwrap();
+    // O mesmo efeito já posto: nada a perguntar.
+    m.publicar(3, "1.0.0", &[(C, "1.0.0")]); m.ve(); m.poe(&[C]).unwrap();
+    assert_eq!(pedidos(), 0);
+
+    // Alguém tirou só o efeito: aparece, e consertar põe de volta sem perder a versão guardada.
+    std::fs::remove_dir_all(&m.n.efeitos).unwrap();
+    let e = m.ve();
+    let c = e.mods.iter().find(|x| x.id == C).unwrap();
+    assert_eq!((c.item.situacao, c.nova.as_str()), ("estragado", "1.0.0"));
+    m.publicar(4, "1.0.0", &[(C, "2.0.0")]); m.ve(); m.poe(&[C]).unwrap();
+    assert_eq!((m.efeito().as_str(), m.m(C)), ("efeito 2.0.0", i("2.0.0", "ok", "1.0.0")));
+
+    por(m.n.efeitos.join("Outro/Outro.aex"), b"de outro");
+    m.n.remover(C).unwrap();
+    assert_eq!((m.m(C).situacao, arquivos(&m.n.efeitos)), ("ausente", vec!["Outro/Outro.aex".to_string()]));
+    assert!(!m.n.efeitos.join("EfeitoC").exists());
+    m.poe(&[C]).unwrap();
+    // Com o lacre estragado, o nome do efeito vem da lista.
+    std::fs::write(m.d.path().join("local/instalados").join(C).join("lacre.txt"), b"x").unwrap();
+    m.n.remover_tudo().unwrap();
+    assert_eq!((arquivos(&m.n.efeitos), m.m(C).situacao), (vec!["Outro/Outro.aex".to_string()], "ausente"));
+}
+
+#[test]
+fn sem_a_permissao_o_mod_do_efeito_fica_como_estava() {
+    let m = mesa();
+    m.publicar(1, "1.0.0", &[(A, "1.0.0"), (C, "1.0.0")]); m.ve();
+    recusar(true);
+    let r = m.poe(&[C, A]).unwrap_err();
+    assert!(r.contains("administrador") && r.contains("Ficou de fora: premiere-c") && r.contains("O resto entrou"), "{r}");
+    assert_eq!((m.n.item(None).situacao, m.m(A).situacao, m.m(C).situacao, m.efeito().as_str(), m.sobras().len()), ("ok", "ok", "ausente", "", 0));
+    assert!(m.poe(&[C]).unwrap_err().contains("Nada foi mudado"));
+    recusar(false); m.poe(&[C]).unwrap();
+    m.publicar(2, "1.0.0", &[(C, "2.0.0")]); m.ve(); m.poe(&[C]).unwrap();
+    recusar(true);
+    m.publicar(3, "1.0.0", &[(C, "3.0.0")]); m.ve();
+    for r in [m.poe(&[C]), m.n.voltar(Some(C)), m.n.remover(C), m.n.remover_tudo()] { assert!(r.unwrap_err().contains("Nada foi mudado")); }
+    assert_eq!((m.efeito().as_str(), m.m(C), m.n.item(None).situacao, m.sobras().len()), ("efeito 2.0.0", i("2.0.0", "ok", "1.0.0"), "ok", 0));
+}
+
+#[test]
+fn quem_copia_como_administrador_confere_de_novo() {
+    let m = mesa();
+    m.publicar(1, "1.0.0", &[(C, "1.0.0"), (A, "1.0.0")]);
+    let (d, base) = (m.pacote().join("mods").join(C), &m.n.efeitos);
+    let faz = |p: &Path, t: &[&str]| efeito::fazer(&m.k.1, base, &[p.to_path_buf()], &t.iter().map(|s| s.to_string()).collect::<Vec<_>>());
+    std::fs::write(d.join("EfeitoC.aex"), b"virus").unwrap();
+    assert!(faz(&d, &[]).is_err());
+    std::fs::write(d.join("EfeitoC.aex"), b"efeito 1.0.0").unwrap();
+    for t in ["..", "../fora", "a\\b", ""] { assert!(faz(&d, &[t]).is_err(), "{t}"); }
+    assert!(efeito::fazer(&par().1, base, &[d.clone()], &[]).is_err(), "chave de outra pessoa");
+    let outra = m.d.path().join("premiere-z"); std::fs::rename(&d, &outra).unwrap();
+    assert!(faz(&outra, &[]).is_err(), "lacre de outro mod");
+    assert!(!base.exists(), "nada foi gravado");
+    std::fs::rename(&outra, &d).unwrap();
+    faz(&d, &[]).unwrap();
+    // Outro programa com o efeito carregado: não troca, não apaga e não deixa sobra.
+    use std::os::windows::fs::OpenOptionsExt;
+    let preso = std::fs::OpenOptions::new().read(true).share_mode(1).open(base.join("EfeitoC/EfeitoC.aex")).unwrap();
+    assert!(efeito::motivo(faz(&d, &[]).unwrap_err()).contains("em uso"));
+    assert!(efeito::motivo(efeito::fazer(&m.k.1, base, &[], &["EfeitoC".into()]).unwrap_err()).contains("em uso"));
+    drop(preso);
+    assert_eq!((m.efeito().as_str(), arquivos(base)), ("efeito 1.0.0", vec!["EfeitoC/EfeitoC.aex".to_string()]));
+    let a = |v: &[&str]| efeito::pedido("", &v.iter().map(Into::into).collect::<Vec<_>>());
+    assert_eq!((a(&[]), a(&["--de", "x"])), (None, None), "abrir o app normal não cai aqui");
+    assert!(a(&["--efeito", "--outro", "x"]).unwrap() != 0 && a(&["--efeito", "--por"]).unwrap() != 0);
+}
+
 /// O pacote de verdade, feito por modspremiere/empacotar.mjs. Roda pelo testar.ps1.
 #[test]
 #[ignore]
@@ -201,9 +295,14 @@ fn pacote_do_projeto() {
     m.n.chave = std::fs::read_to_string(r.join("chave.txt")).unwrap().trim().into();
     m.n.origem = Origem::Pasta(r.join("pacote"));
     let e = m.ve();
-    assert_eq!((e.recado.as_str(), e.mods.len()), ("", 7));
+    let pastas = std::fs::read_dir(r.join("pacote/mods")).unwrap().count();
+    assert_eq!((e.recado.as_str(), e.mods.len()), ("", pastas));
     let ids: Vec<_> = e.mods.iter().map(|x| x.id.clone()).collect();
     m.n.instalar(&ids, true, &|_, _| {}).unwrap();
     let e = m.ve();
     assert!(e.painel.situacao == "ok" && e.painel_novo.is_empty() && e.mods.iter().all(|x| x.item.situacao == "ok" && x.nova.is_empty()));
+    for x in e.mods.iter().filter(|x| !x.efeito.is_empty()) { assert!(efeito::posto(&m.n.efeitos, &x.efeito), "{}", x.id); }
+    assert!(e.mods.iter().any(|x| x.id == "premiere-puppet" && x.efeito == "PuppetPrime"));
+    m.n.remover_tudo().unwrap();
+    assert!(!m.n.efeitos.exists());
 }

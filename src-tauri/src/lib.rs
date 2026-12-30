@@ -1,5 +1,6 @@
 //! A janela só pede; disco, rede e conferência ficam aqui.
 mod assinatura;
+mod efeito;
 mod lista;
 mod nucleo;
 mod origem;
@@ -29,6 +30,7 @@ fn nucleo() -> Nucleo {
     Nucleo {
         cep: pasta("APPDATA").join("Adobe\\CEP\\extensions"), local: pasta("LOCALAPPDATA").join("ThresholdMods"), remoto: pasta("APPDATA").join("ThresholdMods"),
         chave: include_str!("../../chave-publica.txt").trim().into(), origem: origem::Origem::de(&onde()), aberto: premiere::aberto, premiere: premiere::versao(),
+        efeitos: efeito::pasta(), elevar: |_, por, tirar| efeito::elevar(por, tirar),
     }
 }
 #[cfg(feature = "ensaio")]
@@ -38,6 +40,8 @@ fn nucleo() -> Nucleo {
     Nucleo {
         cep: r.join("cep"), local: r.join("local"), remoto: r.join("remoto"), chave: std::fs::read_to_string(r.join("chave.txt")).unwrap().trim().into(),
         origem: origem::Origem::de(&r.join("pacote").to_string_lossy()), aberto: || raiz().join("premiere-aberto").exists(), premiere: premiere::versao(),
+        // Sem administrador: a pasta da Adobe também é de mentira. O arquivo faz as vezes de quem recusa.
+        efeitos: r.join("efeitos"), elevar: |n, por, tirar| if raiz().join("recusar").exists() { Err(efeito::RECUSADO.into()) } else { efeito::fazer(&n.chave, &n.efeitos, por, tirar).map_err(efeito::motivo) },
     }
 }
 
@@ -120,6 +124,9 @@ fn vigiar(app: tauri::AppHandle) {
 }
 
 pub fn abrir() {
+    // Aberto por ele mesmo, como administrador, só para pôr ou tirar um efeito: sem janela.
+    let args: Vec<_> = std::env::args_os().skip(1).collect();
+    if let Some(c) = efeito::pedido(include_str!("../../chave-publica.txt").trim(), &args) { std::process::exit(c); }
     let n = Arc::new(nucleo());
     // Falhou aqui, falha de novo na próxima mudança, com o motivo na tela.
     let _ = n.recuperar();

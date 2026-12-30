@@ -112,5 +112,6 @@ if ($O -eq 'devolver') {
   Show-Item (!@($e.depuracao | Where-Object { [string](Get-ItemProperty -LiteralPath "$Csxs\$($_.chave)").PlayerDebugMode -ne $_.valor })) 'modo de depuracao como estava'
   if ($ruins) { Stop-Aqui 'Algo nao voltou. Rode de novo ou me mande esta tela.' }
   Remove-Item -LiteralPath $Estado
+  if (Test-Path -LiteralPath "$env:ProgramFiles\Adobe\Common\Plug-ins\7.0\MediaCore\Threshold\PuppetPrime") { Write-Host 'O efeito Puppet Prime continua instalado. Para tirar: modspremiere\efeitos\puppet\instalar.ps1 -Remover' }
   Write-Host 'Tudo como estava antes da prova.' -ForegroundColor Green
 }

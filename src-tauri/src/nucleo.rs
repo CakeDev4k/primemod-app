@@ -1,5 +1,6 @@
 //! Instalar, atualizar, voltar e remover. Sem nada de tela, para dar para testar numa pasta qualquer.
 use crate::assinatura::sha256;
+use crate::efeito;
 use crate::lista::{self, Lacre, Lista, Painel};
 use crate::origem::Origem;
 use crate::troca::{apagar, e_link, Troca};
@@ -22,12 +23,14 @@ pub struct Nucleo {
     pub origem: Origem,
     pub aberto: fn() -> bool,
     pub premiere: Option<[u32; 3]>,
+    pub efeitos: PathBuf, // a pasta de efeitos da Adobe, que só muda com a permissão de administrador
+    pub elevar: fn(&Nucleo, &[PathBuf], &[String]) -> Result<(), String>,
 }
 
 #[derive(Serialize, Default, Clone, PartialEq, Debug)]
 pub struct Item { pub versao: String, pub situacao: &'static str, pub anterior: String }
 #[derive(Serialize)]
-pub struct Linha { pub item: Item, pub id: String, pub nome: String, pub resumo: String, pub autor: String, pub grupo: String, pub icone: String, pub nova: String, pub premiere: &'static str }
+pub struct Linha { pub item: Item, pub id: String, pub nome: String, pub resumo: String, pub autor: String, pub grupo: String, pub icone: String, pub nova: String, pub premiere: &'static str, pub efeito: String }
 #[derive(Serialize)]
 pub struct Estado { pub painel: Item, pub painel_novo: String, pub mods: Vec<Linha>, pub premiere: String, pub aberto: bool, pub recado: String, pub app: String }
 
@@ -98,6 +101,17 @@ impl Nucleo {
         let l = self.lacre(pasta, id)?;
         iguais(pasta, &l.arquivos, &["lacre.txt", "lacre.assinatura"]).then_some(l.versao)
     }
+    /// Os efeitos que o mod desta pasta traz, com o SHA-256.
+    fn efeitos_de(&self, pasta: &Path, id: &str) -> Vec<(String, String)> { self.lacre(pasta, id).map(|l| efeito::do_lacre(&l).map(|(n, h)| (n.into(), h.into())).collect()).unwrap_or_default() }
+    fn efeitos_certos(&self, pasta: &Path, id: &str) -> bool { self.efeitos_de(pasta, id).iter().all(|(n, h)| efeito::igual(&self.efeitos, n, h)) }
+    /// Os que estão na pasta da Adobe por causa deste mod. Com o lacre estragado, o nome vem da lista.
+    fn efeitos_postos(&self, id: &str) -> Vec<String> {
+        let mut v: Vec<_> = self.efeitos_de(&self.troca(Some(id)).atual, id).into_iter().map(|e| e.0).collect();
+        v.extend(self.guardada().and_then(|l| l.mods.into_iter().find(|m| m.id == id)).map(|m| m.efeito).filter(|e| !e.is_empty()));
+        v.sort(); v.dedup();
+        v.retain(|n| efeito::posto(&self.efeitos, n));
+        v
+    }
     fn versao_painel(pasta: &Path) -> Option<String> {
         let t = std::fs::read_to_string(pasta.join("CSXS/manifest.xml")).ok()?;
         Some(t.split_once("ExtensionBundleVersion=\"")?.1.split_once('"')?.0.to_string())
@@ -109,7 +123,7 @@ impl Nucleo {
         if e_link(&t.atual) { return Item { versao: Self::versao_painel(&t.atual).unwrap_or_default(), situacao: "desenvolvimento", ..Default::default() }; }
         let v = versao(&t.atual);
         // Um arquivo a mais ou a menos no painel, e o Premiere o abre vazio.
-        let certo = id.is_some() || std::fs::read(self.app("painel.json")).ok().and_then(|b| serde_json::from_slice::<Painel>(&b).ok()).map_or(true, |p| p.versao != v || iguais(&t.atual, &p.arquivos, &[]));
+        let certo = id.is_some_and(|id| self.efeitos_certos(&t.atual, id)) || id.is_none() && std::fs::read(self.app("painel.json")).ok().and_then(|b| serde_json::from_slice::<Painel>(&b).ok()).map_or(true, |p| p.versao != v || iguais(&t.atual, &p.arquivos, &[]));
         Item { situacao: if v.is_empty() || !certo { "estragado" } else { "ok" }, versao: v, anterior: versao(&t.guardado) }
     }
     fn instalados(&self) -> Vec<String> {
@@ -122,12 +136,13 @@ impl Nucleo {
         let passou = |nova: &str, i: &Item| match i.situacao { "ausente" | "estragado" => true, "ok" => lista::versao(nova) > lista::versao(&i.versao), _ => false };
         let mut mods: Vec<Linha> = l.map(|l| &l.mods[..]).unwrap_or_default().iter().map(|m| {
             let item = self.item(Some(&m.id));
-            Linha { nova: if passou(&m.versao, &item) { m.versao.clone() } else { String::new() }, item, id: m.id.clone(), nome: m.nome.clone(), resumo: m.resumo.clone(), autor: m.autor.clone(), grupo: m.grupo.clone(), icone: m.icone.clone(), premiere: self.serve(&m.premiere) }
+            Linha { nova: if passou(&m.versao, &item) { m.versao.clone() } else { String::new() }, item, id: m.id.clone(), nome: m.nome.clone(), resumo: m.resumo.clone(), autor: m.autor.clone(), grupo: m.grupo.clone(), icone: m.icone.clone(), premiere: self.serve(&m.premiere), efeito: m.efeito.clone() }
         }).collect();
         // Instalado e fora da lista: foi retirado, ou não há internet na primeira vez.
         for id in self.instalados() {
             if mods.iter().any(|m| m.id == id) { continue; }
-            mods.push(Linha { item: self.item(Some(&id)), nome: id.clone(), id, resumo: if l.is_some() { "Saiu da lista de mods".into() } else { String::new() }, autor: String::new(), grupo: String::new(), icone: String::new(), nova: String::new(), premiere: "" });
+            let efeito = self.efeitos_postos(&id).join(", ");
+            mods.push(Linha { efeito, item: self.item(Some(&id)), nome: id.clone(), id, resumo: if l.is_some() { "Saiu da lista de mods".into() } else { String::new() }, autor: String::new(), grupo: String::new(), icone: String::new(), nova: String::new(), premiere: "" });
         }
         let painel = self.item(None);
         let app = l.and_then(|l| l.app.as_ref()).filter(|a| lista::versao(&a.versao) > lista::versao(env!("CARGO_PKG_VERSION"))).map(|a| a.versao.clone()).unwrap_or_default();
@@ -198,7 +213,7 @@ impl Nucleo {
             total += lacre.arquivos.len();
             fazer.push((id, lacre, t, s));
         }
-        let feito = AtomicUsize::new(0);
+        let (feito, mut faltou) = (AtomicUsize::new(0), String::new());
         let conta = |n: usize| avisa(n, total);
         avisa(0, total);
         let r = (|| {
@@ -211,16 +226,29 @@ impl Nucleo {
             }
             // O download pode ter levado minutos.
             if (self.aberto)() { return Err(ABERTO.to_string()); }
+            // O efeito entra antes do mod: se a pessoa recusa a permissão, o mod dele fica como estava e o resto segue.
+            let quer: Vec<PathBuf> = fazer.iter().map(|(id, ..)| (self.troca(Some(id)).preparo, *id)).filter(|(p, id)| !self.efeitos_certos(p, id)).map(|(p, _)| p).collect();
+            if !quer.is_empty() {
+                if let Err(e) = (self.elevar)(self, &quer, &[]) {
+                    let nomes: Vec<_> = l.mods.iter().filter(|m| quer.iter().any(|p| p.ends_with(&m.id))).map(|m| m.nome.as_str()).collect();
+                    fazer.retain(|(id, ..)| !quer.iter().any(|p| p.ends_with(id)));
+                    faltou = if fazer.is_empty() && !com_painel { format!("{e}. Nada foi mudado") } else { format!("{e}. Ficou de fora: {}. O resto entrou", nomes.join(", ")) };
+                    for p in &quer { apagar(p)?; }
+                }
+                // A pergunta do Windows pode ter ficado minutos na tela.
+                if (self.aberto)() { return Err(ABERTO.to_string()); }
+            }
             if com_painel {
                 // A mesma versão de novo é conserto: a pasta de agora não vale como volta.
                 p.por(tem.situacao == "estragado" || tem.versao == l.painel.versao)?;
                 gravar(&self.app("painel.json"), &serde_json::to_vec(&l.painel).unwrap_or_default())?;
             }
-            for (id, lacre, ..) in &fazer { let i = self.item(Some(id)); self.troca(Some(id)).por(i.situacao == "estragado" || i.versao == lacre.versao)?; }
+            // Só o efeito faltando não é o mod estragado: a versão de agora ainda vale como volta.
+            for (id, lacre, ..) in &fazer { let t = self.troca(Some(id)); let v = self.mod_inteiro(&t.atual, id); t.por(t.atual.exists() && v.is_none_or(|v| v == lacre.versao))?; }
             Ok(())
         })();
         if r.is_err() { let _ = self.recuperar_tudo(); }
-        r
+        r.and(if faltou.is_empty() { Ok(()) } else { Err(faltou) })
     }
 
     pub fn voltar(&self, id: Option<&str>) -> Result<(), String> {
@@ -229,13 +257,29 @@ impl Nucleo {
         self.recuperar_tudo()?;
         let t = self.troca(self.certo(id)?);
         if id.is_some_and(|id| self.mod_inteiro(&t.guardado, id).is_none()) { return Err("A versão anterior guardada não está inteira".into()); }
+        t.pode_voltar()?;
+        if let Some(id) = id {
+            let vem = self.efeitos_de(&t.guardado, id);
+            let sai: Vec<_> = self.efeitos_postos(id).into_iter().filter(|n| !vem.iter().any(|v| v.0 == *n)).collect();
+            let por = if self.efeitos_certos(&t.guardado, id) { vec![] } else { vec![t.guardado.clone()] };
+            self.com_efeito(&por, &sai)?;
+        }
         t.voltar()
     }
     pub fn remover(&self, id: &str) -> Result<(), String> {
         let _t = self.trava()?;
         if (self.aberto)() { return Err(ABERTO.into()); }
         self.recuperar_tudo()?;
-        self.troca(self.certo(Some(id))?).remover()
+        let t = self.troca(self.certo(Some(id))?);
+        t.livre()?;
+        self.com_efeito(&[], &self.efeitos_postos(id))?;
+        t.remover()
+    }
+    /// Antes de mudar o mod: sem a permissão, ele e o efeito ficam como estavam.
+    fn com_efeito(&self, por: &[PathBuf], tirar: &[String]) -> Result<(), String> {
+        if por.is_empty() && tirar.is_empty() { return Ok(()); }
+        (self.elevar)(self, por, tirar).map_err(|e| format!("{e}. Nada foi mudado"))?;
+        if (self.aberto)() { Err("O Premiere foi aberto no meio. Feche e tente de novo".into()) } else { Ok(()) }
     }
     fn certo<'a>(&self, id: Option<&'a str>) -> Result<Option<&'a str>, String> { if id.map_or(true, lista::id_certo) { Ok(id) } else { Err("Nome de mod inválido".into()) } }
 
@@ -245,6 +289,8 @@ impl Nucleo {
         if (self.aberto)() { return Err(ABERTO.into()); }
         self.troca(None).livre()?;
         self.recuperar_tudo()?;
+        let sai: Vec<_> = self.instalados().iter().flat_map(|id| self.efeitos_postos(id)).collect();
+        self.com_efeito(&[], &sai)?;
         for id in self.instalados() { self.troca(Some(&id)).remover()?; }
         self.troca(None).remover()?;
         for p in ["instalados", "trocas", "exec", "pedidos", "sessoes"] { apagar(&self.local.join(p))?; }

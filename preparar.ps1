@@ -24,9 +24,11 @@ Copy-Item "$rel\bundle\nsis\PrimeMod_${v}_x64-setup.exe" $saida
 
 & "$saida\mods\build.ps1"; Test-Saida 'build.ps1'
 Remove-Item -LiteralPath "$saida\mods\nativo\target" -Recurse -Force
+# Os efeitos de video que vao junto com os mods. Precisa dos SDKs da Adobe neste PC.
+Get-ChildItem "$saida\mods\efeitos\*\montar.ps1" | ForEach-Object { & $_.FullName -Alvo aex }
 
 $chave = (Get-Content "$PSScriptRoot\chave-publica.txt" -Raw).Trim()
-$feitos = @("$rel\primemod.exe", "$saida\mods\bin\motor.dll", "$saida\mods\bin\carregar.exe") + (Get-ChildItem "$saida\mods\bin\mods\*.dll").FullName
+$feitos = @("$rel\primemod.exe", "$saida\mods\bin\motor.dll", "$saida\mods\bin\carregar.exe") + (Get-ChildItem "$saida\mods\bin\mods\*.dll", "$saida\mods\bin\efeito\*.aex" -ErrorAction SilentlyContinue).FullName
 node "$PSScriptRoot\depende.mjs" @feitos; Test-Saida 'depende.mjs'
 foreach ($f in $feitos) {
   $b = [IO.File]::ReadAllBytes($f)

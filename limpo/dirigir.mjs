@@ -35,6 +35,8 @@ try {
   await a.js(`B('Instalar tudo').click()`); await a.ate(CARTAO, 'terminar de instalar'); await S(900); await a.foto('3-instalado');
   const todos = JSON.parse(fs.readFileSync(path.join(pacote, 'lista.json'), 'utf8')).mods, m = todos[0];
   diz(fs.existsSync(path.join(painel, 'CSXS', 'manifest.xml')) && mods().length === todos.length, `painel e ${mods().length} de ${todos.length} mods instalados`);
+  const aex = todos.filter((x) => x.efeito).map((x) => path.join(process.env.ProgramFiles, 'Adobe', 'Common', 'Plug-ins', '7.0', 'MediaCore', 'Threshold', x.efeito, x.efeito + '.aex'));
+  diz(aex.length && aex.every((f) => fs.existsSync(f)), `${aex.length} efeito(s) na pasta da Adobe`);
   await a.js(`document.querySelector('#instala button').click(); document.querySelector('#aba-ver').click()`); await S(900); await a.foto('4-o-que-muda');
   diz(await a.js(`return document.querySelectorAll('#lista button').length>1`), 'aba O que muda abre'); await a.js(`document.querySelector('#aba-mods').click()`);
 
@@ -52,6 +54,7 @@ try {
   await a.js(`B('Remover o PrimeMod').click(); document.querySelector('#pergunta input').checked=true; document.querySelector('#pergunta [value=sim]').click()`);
   await a.ate(`/PrimeMod removido/.test(${RECADO})`, 'remover tudo'); await a.foto('5-removido');
   diz(!fs.existsSync(painel) && !mods().length, 'remover tudo tira o painel e os mods');
+  diz(!aex.some((f) => fs.existsSync(f)), 'e os efeitos');
   await a.fecha();
 } catch (e) { diz(false, 'parou: ' + e.message); vivo?.kill(); process.exit(1); }
 process.exit(0);
