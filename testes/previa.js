@@ -18,5 +18,5 @@
   } } };
   const h = await (await fetch('../src/index.html')).text(), b = new DOMParser().parseFromString(h, 'text/html').body;
   for (const n of [...b.children]) if (n.tagName !== 'SCRIPT') document.body.append(n);
-  for (const s of ['icones.js', 'demo.js', 'instala.js', 'app.js']) await new Promise((f) => { const x = document.createElement('script'); x.src = '../src/' + s; x.onload = f; document.body.append(x); });
+  for (const s of ['icones.js', 'demo.js', 'cenas.js', 'cenas-app.js', 'instala.js', 'app.js']) await new Promise((f) => { const x = document.createElement('script'); x.src = '../src/' + s; x.onload = f; document.body.append(x); });
 })();
