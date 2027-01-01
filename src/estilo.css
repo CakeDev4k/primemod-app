@@ -186,6 +186,12 @@ dialog input { accent-color: var(--accent); }
 #lado-com i { background: var(--accent-hover); }
 #cena-legenda { min-height: 24px; margin-top: 12px; font-size: 15px; font-weight: 600; color: var(--soft); }
 #cena-legenda.com { color: var(--text); }
+#mudou { margin: 12px 0 14px; padding-left: 12px; border-left: 2px solid var(--line); }
+#mudou.nova { border-color: var(--accent-hover); }
+#mudou h3 { font-size: 12px; font-weight: 600; color: var(--muted); }
+#mudou ul { margin: 4px 0 0 16px; color: var(--soft); }
+#mudou li { padding: 2px 0; text-wrap: pretty; }
+#mudou li::marker { color: var(--muted); }
 #uso h3 { margin-top: 14px; font-size: 12px; font-weight: 600; color: var(--muted); }
 #passos { margin: 6px 0 0 18px; color: var(--soft); }
 #passos li { padding: 2px 0 2px 4px; }

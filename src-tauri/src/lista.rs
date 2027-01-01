@@ -11,9 +11,14 @@ pub struct Mod {
     #[serde(default)] pub grupo: String, #[serde(default)] pub icone: String, pub premiere: Faixa, pub lacre: String,
     /// O efeito de vídeo que vem com o mod, se tem.
     #[serde(default)] pub efeito: String,
+    /// O que mudou nesta versão, para quem atualiza.
+    #[serde(default)] pub mudou: Option<Mudou>,
     /// O nome e o resumo em outros idiomas: idioma -> em português -> traduzido.
     #[serde(default)] pub idiomas: BTreeMap<String, BTreeMap<String, String>>,
 }
+/// Só texto para a tela: idioma -> frases.
+#[derive(Deserialize, Serialize, Clone, Default)]
+pub struct Mudou { pub versao: String, pub textos: BTreeMap<String, Vec<String>> }
 #[derive(Deserialize, Serialize, Clone)]
 pub struct Painel {
     pub versao: String, pub arquivos: BTreeMap<String, String>,

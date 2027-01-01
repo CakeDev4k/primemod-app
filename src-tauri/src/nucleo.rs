@@ -37,7 +37,7 @@ pub struct Nucleo {
 #[derive(Serialize, Default, Clone, PartialEq, Debug)]
 pub struct Item { pub versao: String, pub situacao: &'static str, pub anterior: String }
 #[derive(Serialize)]
-pub struct Linha { pub item: Item, pub id: String, pub nome: String, pub resumo: String, pub autor: String, pub grupo: String, pub icone: String, pub nova: String, pub premiere: &'static str, pub fora: String, pub efeito: String, pub idiomas: BTreeMap<String, BTreeMap<String, String>> }
+pub struct Linha { pub item: Item, pub id: String, pub nome: String, pub resumo: String, pub autor: String, pub grupo: String, pub icone: String, pub nova: String, pub premiere: &'static str, pub fora: String, pub efeito: String, pub mudou: Option<lista::Mudou>, pub idiomas: BTreeMap<String, BTreeMap<String, String>> }
 #[derive(Serialize)]
 pub struct Estado { pub painel: Item, pub painel_novo: String, pub mods: Vec<Linha>, pub premiere: String, pub premieres: Vec<String>, pub aberto: bool, pub recado: String, pub app: String, pub sistema: &'static str, pub modo: bool, pub ferramentas: Vec<Ferramenta> }
 
@@ -187,13 +187,13 @@ impl Nucleo {
         let mut mods: Vec<Linha> = l.map(|l| &l.mods[..]).unwrap_or_default().iter().map(|m| {
             let item = self.item(Some(&m.id));
             let (premiere, fora) = self.serve(&m.premiere);
-            Linha { fora, nova: if passou(&m.versao, &item) { m.versao.clone() } else { String::new() }, item, id: m.id.clone(), nome: m.nome.clone(), resumo: m.resumo.clone(), autor: m.autor.clone(), grupo: m.grupo.clone(), icone: m.icone.clone(), premiere, idiomas: m.idiomas.clone(), efeito: m.efeito.clone() }
+            Linha { fora, nova: if passou(&m.versao, &item) { m.versao.clone() } else { String::new() }, item, id: m.id.clone(), nome: m.nome.clone(), resumo: m.resumo.clone(), autor: m.autor.clone(), grupo: m.grupo.clone(), icone: m.icone.clone(), premiere, idiomas: m.idiomas.clone(), efeito: m.efeito.clone(), mudou: m.mudou.clone() }
         }).collect();
         // Instalado e fora da lista: foi retirado, ou não há internet na primeira vez.
         for id in self.instalados() {
             if mods.iter().any(|m| m.id == id) { continue; }
             let efeito = self.efeitos_postos(&id).join(", ");
-            mods.push(Linha { efeito, item: self.item(Some(&id)), nome: id.clone(), id, resumo: if l.is_some() { "Saiu da lista de mods".into() } else { String::new() }, autor: String::new(), grupo: String::new(), icone: String::new(), nova: String::new(), premiere: "", fora: String::new(), idiomas: BTreeMap::new() });
+            mods.push(Linha { efeito, item: self.item(Some(&id)), nome: id.clone(), id, resumo: if l.is_some() { "Saiu da lista de mods".into() } else { String::new() }, autor: String::new(), grupo: String::new(), icone: String::new(), nova: String::new(), premiere: "", fora: String::new(), mudou: None, idiomas: BTreeMap::new() });
         }
         let painel = self.item(None);
         let app = l.and_then(|l| l.app.as_ref()).filter(|a| lista::versao(&a.versao) > lista::versao(env!("CARGO_PKG_VERSION"))).map(|a| a.versao.clone()).unwrap_or_default();

@@ -49,7 +49,22 @@ O instalador traz tudo dentro: a pasta `pacote`, ao lado do programa, é a prime
   `testes/maquina/` usa os dois instaladores de verdade, em máquinas do GitHub Actions que somem depois: `windows.ps1`, `mac.sh` e
   `instaladores.yml`. Nunca rode os dois primeiros no seu PC: eles se recusam fora de lá.
 
+## Lançar
+
+`node lancar.mjs` (ou dois cliques em `Lancar.bat`). Lança tudo o que está registrado no git e ainda não saiu, com **uma confirmação só: o PIN ou a digital**. Cancelou ali, nada saiu deste PC.
+`node lancar.mjs --so-ver` só diz o que sairia e o que falta.
+
+1. Antes, registre a mudança com a versão nova: do mod no `mod.json`, do painel ou motor no `CSXS/manifest.xml`, do app no `tauri.conf.json`, `Cargo.toml` e `Cargo.lock`.
+2. Escreva o que mudou em `mods/<id>/mudou.json`, de uma a cinco frases curtas, em `pt`, `en` e, de preferência, nos outros idiomas. Só a última versão. É o que aparece na página do mod no app,
+   em "O que mudou" no painel e nas notas da página de download. Sem ele, mod com versão nova não sai.
+3. Ele parte do que está no ar (`guardados/no-ar`), monta só o que mudou, roda os testes, assina, envia o código e a versão, e confere pelo site. O que não está registrado fica de fora, e ele diz o quê.
+
+O Mac vai como está no ar. Mudou algo lá, refaça o pacote dele pelos passos abaixo e troque em `guardados/no-ar`. A versão anterior inteira fica em `guardados/no-ar-antes`.
+
 ## Gerar uma versão
+
+À mão, do zero. No dia a dia, é o `lancar.mjs`.
+
 
 `preparar.ps1` monta o app, os mods e os efeitos (precisa dos SDKs da Adobe) a partir do último commit, em `saida/`. `assinar.ps1` pede o PIN ou a digital do Windows (depois de `senhas.ps1 guardar`, uma vez só; antes disso, as duas senhas), assina, e
 faz `saida/PrimeMod_<versão>_x64-setup.exe`, com o pacote dentro: é o que se entrega. `saida/pacote` é o mesmo mais o instalador: é dele que saem as
@@ -65,6 +80,8 @@ desenvolvimento como estava.
 `saida/limpo/resultado`. Lá não há Premiere: os mods funcionando num segundo PC são outro teste.
 
 ## Publicar e atualizar
+
+O `lancar.mjs` já faz isto. Direto, para o que foi montado em `saida/`:
 
 `node publicar.mjs --so-ver` confere o que está em `saida/` e diz o que mudaria para quem já tem. Sem o `--so-ver`, mostra o mesmo, pede que você escreva o nome da
 versão e envia: só os instaladores para a página de download (`CakeDev4k/primemod`), e os arquivos da atualização para as versões de `CakeDev4k/primemod-app`. Com o do Mac: `--mac <PrimeMod_x_universal.dmg>`. Ele recusa mod que mudou de código e não subiu de

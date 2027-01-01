@@ -1,6 +1,6 @@
 // Publica o que o assinar.ps1 deixou em saida/. Os arquivos da atualização vão para as versões de primemod-app, de onde o app os busca; a página
 // de download, em primemod, leva só os instaladores. Quem já tem o PrimeMod recebe em até
-// um dia, quando fechar o Premiere. Só o dono roda: mostra o que muda e pergunta antes de enviar.
+// um dia, quando fechar o Premiere. No dia a dia quem chama é o lancar.mjs, com a confirmação do PIN. Direto daqui, pergunta antes de enviar.
 //   node publicar.mjs [--mac <PrimeMod_x_universal.dmg>] [--notas <arquivo .md>] [--so-ver]
 // --so-ver confere tudo e diz o que mudaria, sem enviar nada.
 import fs from 'node:fs';
@@ -30,7 +30,7 @@ export function comparar(nova, velha, mexidos = []) {
   return { linhas, erros };
 }
 // Os arquivos que mudaram no projeto, em "mods/<id>" e "painel". Teste, documento e ferramenta não chegam a ninguém.
-export const mexeu = (arquivos) => [...new Set(arquivos.map((f) => { const m = /^(mods\/[^/_][^/]*)\/(?!.*(\.test\.mjs|teste\.(ps1|cpp))$)/.exec(f); return m ? m[1] : /^(js|jsx|styles|CSXS|mac|nativo\/(src|compat))\/|^[^/]+\.html$/.test(f) ? 'painel' : ''; }).filter(Boolean))];
+export const mexeu = (arquivos) => [...new Set(arquivos.map((f) => { const m = /^(mods\/[^/_][^/]*)\/(?!.*(\.test\.mjs|teste\.(ps1|cpp)|\/?mudou\.json)$)/.exec(f); return m ? m[1] : /^(js|jsx|styles|CSXS|mac|nativo\/(src|compat))\/|^[^/]+\.html$/.test(f) ? 'painel' : ''; }).filter(Boolean))];
 
 export function conferida(pasta, chave, tipo) {
   const t = fs.readFileSync(path.join(pasta, 'lista.json'));

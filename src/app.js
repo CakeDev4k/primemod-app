@@ -263,7 +263,7 @@
       }
     }
     itens.push(g);
-    for (const [grupo] of Icones.GRUPOS) itens.push(...e.mods.filter((m) => Icones.doMod(m).grupo === grupo).map((m) => ({ id: m.id, grupo, icone: Icones.doMod(m).icone, nome: m.nome, texto: m.resumo, alerta: alertaDe(m), item: m.item, nova: m.nova, por: () => porMod(m),
+    for (const [grupo] of Icones.GRUPOS) itens.push(...e.mods.filter((m) => Icones.doMod(m).grupo === grupo).map((m) => ({ id: m.id, grupo, icone: Icones.doMod(m).icone, nome: m.nome, texto: m.resumo, alerta: alertaDe(m), item: m.item, nova: m.nova, mudou: m.mudou, por: () => porMod(m),
       opcoes: ['ausente', 'desenvolvimento'].includes(m.item.situacao) ? [] : [...volta(m.nome, m.id, m.item), ['Remover', () => tirar(m)]] })), ...parceiros().filter((x) => x.grupo === grupo).map(doOutro));
     if (doMac && e.ferramentas.length) c.append(el('p', 'nota', 'No Mac o painel traz: ' + ['Parenting', ...e.ferramentas.map((f) => tr(f.nome))].join(', ') + '. Os outros mods são só para Windows'));
     removerTudo = parado ? null : async () => {
@@ -327,6 +327,7 @@
     const alerta = m.alerta || SEGURO[(ligados[m.id] || {}).seguro] || ''; $('#cena-alerta').textContent = tr(alerta); $('#cena-alerta').hidden = !alerta;
     $('#mostra').hidden = !d; $('#uso').hidden = !passos.length; $('#passos').replaceChildren(...passos.map((x) => el('li', '', x)));
     $('#cena-credito').replaceChildren(...(m.credito ? credito(m.credito) : m.nota ? [tr(m.nota)] : []));
+    verMudou(m, s);
     a.textContent = '';
     if (m.item.versao) a.append(el('span', 'versao', m.nova && s === 'ok' ? m.item.versao + ' → ' + m.nova : m.item.versao));
     if (m.por && m.nova) { const b = botao({ ausente: 'Instalar', estragado: 'Consertar' }[s] || 'Atualizar', m.por, 'menor forte'); if (e.aberto) b.title = tr('Feche o Premiere para instalar'); a.append(b); }
@@ -335,6 +336,13 @@
     if (m.opcoes && m.opcoes.length) a.append(mais(m.opcoes));
     if (cenaDe !== (d ? m.id : '')) { cenaDe = d ? m.id : ''; eraCom = null; if (d) toca.abrir(m.id); }
     animar();
+  }
+  // Só a versão que a pessoa tem, ou a que vai receber. Quem ainda não tem o mod não quer saber o que mudou nele.
+  function verMudou(m, situacao) {
+    const u = m.mudou, t = u && situacao !== 'ausente' && u.versao === (m.nova || m.item.versao) && (u.textos[Idioma.qual()] || u.textos.en || u.textos.pt) || [];
+    $('#mudou').hidden = !t.length; $('#mudou').className = m.nova ? 'nova' : ''; $('#mudou h3').textContent = t.length ? tr('O que mudou na ' + u.versao) : '';
+    // Já vêm no idioma da pessoa: não passam pelo tradutor.
+    $('#mudou ul').replaceChildren(...t.map((x) => { const i = document.createElement('li'); i.textContent = x; return i; }));
   }
   const animar = () => toca.ver(!!cenaDe && !$('#corpo').hidden && !document.hidden);
   // ------------------------------------------------------------ prévia ao passar o mouse

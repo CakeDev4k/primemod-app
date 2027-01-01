@@ -531,6 +531,8 @@ fn pacote_do_projeto() {
     assert!(e.painel.situacao == "ok" && e.painel_novo.is_empty() && e.mods.iter().all(|x| x.item.situacao == "ok" && x.nova.is_empty()));
     for x in e.mods.iter().filter(|x| !x.efeito.is_empty()) { assert!(efeito::posto(&m.n.efeitos, &x.efeito, false), "{}", x.id); }
     assert!(e.mods.iter().any(|x| x.id == "premiere-puppet" && x.efeito == "PuppetPrime"));
+    // O que mudou chega à tela com a versão dele. Mod sem o texto continua valendo, e uma lista de antes disso também.
+    for x in &e.mods { if let Some(u) = &x.mudou { assert!(u.versao == x.item.versao && !u.textos["pt"].is_empty() && !u.textos["en"].is_empty(), "{}", x.id); } }
     m.n.remover_tudo().unwrap();
     assert!(!m.n.efeitos.exists());
     // O mesmo, como fica na página de versões (juntar.mjs): menos pedidos do que arquivos, e nada a menos.
