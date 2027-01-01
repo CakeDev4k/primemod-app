@@ -1,9 +1,11 @@
-# Assina o que o preparar.ps1 montou e faz o instalador, com o pacote assinado dentro. So o dono roda: pede as duas senhas. Nao publica.
+# Assina o que o preparar.ps1 montou e faz o instalador, com o pacote assinado dentro. Nao publica.
+# Pede o PIN ou a digital do Windows, se as senhas estao no cofre (senhas.ps1 guardar); senao, as duas senhas. So o dono confirma.
 #   saida\PrimeMod_<versao>_x64-setup.exe  e o que se entrega; instala tudo sem internet
 #   saida\pacote                           o mesmo, mais o instalador: e o que iria para o endereco das atualizacoes
 #   saida\pacote-mac                       o do Mac, para entrar no .dmg (LEIA.md)
 #   -SoMac: so o do Mac; o instalador e o pacote do Windows que ja estao em saida\ ficam como estao
-param([string] $Pasta = (Join-Path $HOME 'PrimeMod-chaves'), [string] $Saida, [string] $Assinador, [string] $Tauri, [switch] $SoMac)
+#   -Digitar: pede as senhas mesmo com o cofre
+param([string] $Pasta = (Join-Path $HOME 'PrimeMod-chaves'), [string] $Saida, [string] $Assinador, [string] $Tauri, [switch] $SoMac, [switch] $Digitar)
 $ErrorActionPreference = 'Stop'
 if (!$Saida) { $Saida = Join-Path $PSScriptRoot 'saida' }
 if (!$Assinador) { $Assinador = Join-Path $PSScriptRoot '..\_shared\bin\ZXPSignCmd.exe' }
@@ -13,18 +15,25 @@ function Read-Oculto([string] $t) {
   $p = [Runtime.InteropServices.Marshal]::SecureStringToGlobalAllocUnicode((Read-Host $t -AsSecureString))
   try { [Runtime.InteropServices.Marshal]::PtrToStringUni($p) } finally { [Runtime.InteropServices.Marshal]::ZeroFreeGlobalAllocUnicode($p) }
 }
-$pem = Join-Path $Pasta 'primemod.pem'; $p12 = Join-Path $Pasta 'primemod-painel.p12'
+$cofre = Join-Path $Pasta 'cofre.json'; $pem = Join-Path $Pasta 'primemod.pem'; $p12 = Join-Path $Pasta 'primemod-painel.p12'
 if (!(Test-Path -LiteralPath "$Saida\primemod.exe") -or !(Test-Path -LiteralPath "$Saida\mods\bin\motor.dll")) { Stop-Aqui 'Falta montar: rode preparar.ps1 antes.' }
 foreach ($f in $pem, $p12, $Assinador, $Tauri) { if (!(Test-Path -LiteralPath $f)) { Stop-Aqui "Nao achei $f" } }
 
 $t = Join-Path ([IO.Path]::GetTempPath()) "primemod-assina-$PID"
 [void](New-Item -ItemType Directory -Force $t)
 try {
-  $chave = Read-Oculto 'Senha da chave'
+  $guardadas = $null
+  if (!$Digitar -and (Test-Path -LiteralPath $cofre)) {
+    Write-Host 'Confirme com o PIN ou a digital do Windows...'
+    $guardadas = powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot\cofre.ps1" abrir $cofre
+    if ($LASTEXITCODE) { Stop-Aqui 'Sem a confirmacao, nada foi assinado. Para digitar as senhas: assinar.ps1 -Digitar' }
+    $guardadas = "$guardadas" | ConvertFrom-Json
+  }
+  $chave = if ($guardadas) { $guardadas.chave } else { Read-Oculto 'Senha da chave' }
   Write-Host 'Conferindo...'
   $chave | node "$Saida\mods\empacotar.mjs" "$t\sem" $pem --senha-stdin | Out-Null
   if ($LASTEXITCODE) { Stop-Aqui 'Nao consegui usar a chave. Se foi a senha, rode de novo. Nada foi mudado.' }
-  $cert = Read-Oculto 'Senha do certificado'
+  $cert = if ($guardadas) { $guardadas.certificado } else { Read-Oculto 'Senha do certificado' }
   Add-Type -AssemblyName System.IO.Compression.FileSystem
   function Add-Assinatura([string] $painel, [string] $para) {
     & $Assinador -sign $painel "$para.zxp" $p12 $cert -tsa http://timestamp.digicert.com | Out-Null

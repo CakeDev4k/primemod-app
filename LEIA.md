@@ -51,7 +51,7 @@ O instalador traz tudo dentro: a pasta `pacote`, ao lado do programa, é a prime
 
 ## Gerar uma versão
 
-`preparar.ps1` monta o app, os mods e os efeitos (precisa dos SDKs da Adobe) a partir do último commit, em `saida/`. `assinar.ps1` pede as duas senhas, assina, e
+`preparar.ps1` monta o app, os mods e os efeitos (precisa dos SDKs da Adobe) a partir do último commit, em `saida/`. `assinar.ps1` pede o PIN ou a digital do Windows (depois de `senhas.ps1 guardar`, uma vez só; antes disso, as duas senhas), assina, e
 faz `saida/PrimeMod_<versão>_x64-setup.exe`, com o pacote dentro: é o que se entrega. `saida/pacote` é o mesmo mais o instalador: é dele que saem as
 atualizações. Nenhum dos dois publica. Para instalar de uma pasta: `primemod.exe --de <pasta do pacote>`.
 

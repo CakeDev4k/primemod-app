@@ -1,9 +1,10 @@
-# As duas senhas do PrimeMod. So o dono digita; nada fica guardado nem aparece na tela.
+# As duas senhas do PrimeMod. So o dono digita; nada aparece na tela.
 #   senhas.ps1 chave          cria a chave que assina a lista e os mods
 #   senhas.ps1 certificado    cria o certificado que assina o painel, exigido pelo Premiere
-# Nenhum dos dois passa por cima de um arquivo que ja existe.
+#   senhas.ps1 guardar        guarda as duas neste PC, trancadas pelo PIN ou digital do Windows: o assinar.ps1 para de pedi-las (cofre.ps1)
+# Nenhum dos dois primeiros passa por cima de um arquivo que ja existe.
 param(
-  [Parameter(Mandatory)][ValidateSet('chave', 'certificado')][string] $O,
+  [Parameter(Mandatory)][ValidateSet('chave', 'certificado', 'guardar')][string] $O,
   [string] $Pasta = (Join-Path $HOME 'PrimeMod-chaves'),
   [string] $Projeto,
   [string] $Assinador
@@ -27,6 +28,29 @@ function Read-SenhaNova {
     if ($s -ceq (Read-Oculto 'De novo')) { return $s }
     Write-Host 'As duas ficaram diferentes. Comece de novo.' -ForegroundColor Yellow
   }
+}
+
+if ($O -eq 'guardar') {
+  $pem = Join-Path $Pasta 'primemod.pem'; $p12 = Join-Path $Pasta 'primemod-painel.p12'
+  foreach ($f in $pem, $p12, $Assinador) { if (!(Test-Path -LiteralPath $f)) { Stop-Aqui "Nao achei $f" } }
+  # Confere as duas antes: senha errada guardada so apareceria na hora de assinar.
+  $chave = Read-Oculto 'Senha da chave'
+  $chave | node "$PSScriptRoot\confere-senha.mjs" $pem
+  if ($LASTEXITCODE) { Stop-Aqui 'Esta senha nao abre a chave. Nada foi guardado.' }
+  $cert = Read-Oculto 'Senha do certificado'
+  $teste = Join-Path ([IO.Path]::GetTempPath()) "primemod-cofre-$PID"
+  try {
+    [void](New-Item -ItemType Directory -Force -Path "$teste\pasta"); [IO.File]::WriteAllText("$teste\pasta\a.txt", 'teste')
+    & $Assinador -sign "$teste\pasta" "$teste\a.zxp" $p12 $cert | Out-Null
+    $r = if (Test-Path -LiteralPath "$teste\a.zxp") { "$(& $Assinador -verify "$teste\a.zxp")" } else { '' }
+    if ($r -notmatch 'verified successfully') { Stop-Aqui 'Esta senha nao abre o certificado. Nada foi guardado.' }
+  } finally { Remove-Item -LiteralPath $teste -Recurse -Force -ErrorAction SilentlyContinue }
+  Write-Host 'As duas estao certas. Agora confirme com o PIN ou a digital; o Windows pede mais de uma vez, so hoje.'
+  @{ chave = $chave; certificado = $cert } | ConvertTo-Json -Compress | powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot\cofre.ps1" guardar (Join-Path $Pasta 'cofre.json')
+  if ($LASTEXITCODE) { Stop-Aqui 'As senhas nao foram guardadas.' }
+  Write-Host 'Pronto. Daqui em diante, assinar pede so o PIN ou a digital.' -ForegroundColor Green
+  Write-Host 'Continue com as duas senhas guardadas fora deste PC: se ele for formatado ou o PIN redefinido, voce precisa delas.'
+  exit 0
 }
 
 $arquivo = Join-Path $Pasta $(if ($O -eq 'chave') { 'primemod.pem' } else { 'primemod-painel.p12' })
