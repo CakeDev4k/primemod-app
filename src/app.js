@@ -226,9 +226,10 @@
     const levar = e.mods.filter((m) => m.nova && !(semUso(m) && m.item.situacao === 'ausente') && (primeira || m.item.situacao !== 'ausente'));
     const n = levar.length + (e.painel_novo ? 1 : 0);
     const levarTudo = () => instalar(levar.map((m) => m.id), !!e.painel_novo, primeira);
-    // Fechado no X, o convite vira um botão no fim da lista: dá para mudar de ideia. As atualizações não têm X.
-    tudoDepois = n && primeira && semConvite ? levarTudo : null;
-    if (n && !tudoDepois && (primeira || n > 0 && (e.painel_novo || levar.length > 1))) {
+    // Fechado no X, ou com só parte dos mods, o convite vira um botão discreto preso embaixo da lista. As atualizações não têm X.
+    const todos = e.mods.filter((m) => m.nova && !(semUso(m) && m.item.situacao === 'ausente')), convida = primeira && !semConvite;
+    tudoDepois = !convida && (n && primeira || todos.some((m) => m.item.situacao === 'ausente')) ? () => instalar(todos.map((m) => m.id), !!e.painel_novo, primeira) : null;
+    if (n && !(primeira && semConvite) && (primeira || n > 0 && (e.painel_novo || levar.length > 1))) {
       const d = el('div', 'destaque'), x = el('div', 'cresce');
       x.append(el('b', '', primeira ? 'Instalar o PrimeMod' : n === 1 ? 'Há uma atualização' : 'Há ' + n + ' atualizações'), el('small', '', primeira ? (doMac ? 'O painel, com as ferramentas que funcionam no Mac' + (levar.length ? ', e os efeitos' : '') : `O painel e ${levar.length} ${levar.length === 1 ? 'mod' : 'mods'}. Cada um só liga quando você quiser`) : 'A versão de agora fica guardada, se quiser voltar'));
       d.append(x, botao(primeira ? 'Instalar tudo' : 'Atualizar tudo', levarTudo, 'menor forte'));
@@ -312,8 +313,8 @@
     }
     // O app já procura sozinho; este é para quem não quer esperar. Só lê, então vale com o Premiere aberto.
     const b = el('button', 'texto', 'Procurar atualizações'); b.id = 'buscar'; b.disabled = ocupado || procurando; b.onclick = procurar; l.append(b);
-    if (tudoDepois) l.append(botao('Instalar tudo', tudoDepois, 'texto'));
     if (removerTudo) l.append(botao('Remover o PrimeMod', removerTudo, 'texto'));
+    if (tudoDepois) { const q = el('div', 'pe-lista'), t = botao('Instalar tudo', tudoDepois, 'tudo'); if (e.aberto) t.title = tr('Feche o Premiere para instalar'); q.append(t); l.append(q); }
     l.scrollTop = onde;
     if (foco) { const b = l.querySelector('[data-id="' + foco + '"]'); if (b) b.focus({ preventScroll: true }); }
     if (mostrar) l.querySelector('[aria-current=true]').scrollIntoView({ block: 'nearest', inline: 'nearest' });

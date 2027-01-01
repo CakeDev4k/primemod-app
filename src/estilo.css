@@ -151,6 +151,10 @@ dialog input { accent-color: var(--accent); }
 .chave[aria-checked=true]::before { transform: translateX(14px); }
 #lista .texto { margin: 12px 0 0; padding: 6px 10px; text-align: left; }
 #lista .texto + .texto { margin-top: 0; }
+/* Preso embaixo enquanto a lista rola. A margem come o respiro da lista, para nada aparecer por baixo dele. */
+#lista .pe-lista { position: sticky; bottom: 0; margin: 8px 0 -16px; padding: 8px 0 14px; background: var(--bg); }
+#lista .tudo { width: 100%; min-height: 32px; border: 1px solid var(--line-strong); border-radius: 7px; color: var(--muted); }
+#lista .tudo:hover:not(:disabled) { background: rgba(255, 255, 255, .05); color: var(--text); }
 /* A linha entre a lista e o mod: arrasta para mudar a largura da lista, dois cliques voltam ao normal. */
 #divisa { position: relative; flex: none; width: 18px; cursor: col-resize; touch-action: none; outline: none; }
 #divisa::before { content: ''; position: absolute; left: 8px; top: 0; bottom: 14px; width: 1px; background: var(--line); }
@@ -198,6 +202,8 @@ dialog input { accent-color: var(--accent); }
   .linha { flex: none; }
   #lista [data-id] { flex: none; width: auto; min-height: 34px; white-space: nowrap; }
   #lista .texto { flex: none; margin: 0; white-space: nowrap; }
+  #lista .pe-lista { position: static; flex: none; margin: 0; padding: 0; }
+  #lista .tudo { width: auto; min-height: 34px; padding: 0 12px; white-space: nowrap; }
 }
 @media (prefers-reduced-motion: reduce) { #palco svg.entra { animation: none; } .chave, .chave::before { transition: none; } }
 
