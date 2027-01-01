@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { comparar, conferida, etiqueta, mexeu, publicar } from '../publicar.mjs';
+import { comparar, conferida, etiqueta, mexeu, PAGINA, publicar } from '../publicar.mjs';
 import { assinarAvisos, enviarAvisos, REPO } from '../../modspremiere/avisos.mjs';
 import { publica } from '../../modspremiere/empacotar.mjs';
 const raiz = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -22,19 +22,19 @@ function mesa() {
     por(path.join(p, 'painel', 'js', 'a.js'), 'a'); for (const m of l.mods) por(path.join(p, 'mods', m.id, 'mod.dll'), m.versao); if (l.app) por(path.join(p, l.app.arquivo), 'instalador');
   };
   // Guarda o que o GitHub guardaria.
-  const nuvem = { soltas: {}, mudou: [], tem: true, quebra: '', ordem: [] };
+  const nuvem = { soltas: {}, pagina: {}, mudou: [], tem: true, quebra: '', ordem: [] };
   const chama = (...a) => {
     const o = (n) => a[a.indexOf(n) + 1]; nuvem.ordem.push(a.slice(0, 2).join(' '));
-    assert.ok(a[0] === 'api' ? a[1].startsWith(`repos/${REPO}/`) : o('--repo') === REPO);
+    assert.ok(a[0] === 'api' ? a[1].startsWith(`repos/${PAGINA}/`) : [REPO, PAGINA].includes(o('--repo'))); const aqui = a[0] !== 'api' && o('--repo') === PAGINA ? nuvem.pagina : nuvem.soltas;
     if (nuvem.quebra === a[1]) throw Object.assign(new Error('x'), { stderr: 'caiu a internet' });
     if (a[0] === 'api') { if (a[1].includes('/commits/')) { if (!nuvem.tem) throw new Error('404'); return COMMIT; } return nuvem.mudou.join('\n') + '\n'; }
-    const r = nuvem.soltas[a[2]];
+    const r = aqui[a[2]];
     if (a[1] === 'list') return JSON.stringify(Object.entries(nuvem.soltas).map(([tagName, x]) => ({ tagName, isDraft: x.rascunho, isLatest: x.nova })));
     if (a[1] === 'view') { if (!r) throw Object.assign(new Error('x'), { stderr: 'release not found' }); return ''; }
-    if (a[1] === 'create') { assert.ok(!r); nuvem.soltas[a[2]] = { rascunho: a.includes('--draft'), nova: false, pre: a.includes('--prerelease'), naoNova: a.includes('--latest=false'), arquivos: {}, notas: a.includes('--notes-file') && fs.readFileSync(o('--notes-file'), 'utf8') }; return ''; }
+    if (a[1] === 'create') { assert.ok(!r); aqui[a[2]] = { rascunho: a.includes('--draft'), nova: false, pre: a.includes('--prerelease'), naoNova: a.includes('--latest=false'), arquivos: {}, notas: a.includes('--notes-file') && fs.readFileSync(o('--notes-file'), 'utf8') }; return ''; }
     if (a[1] === 'upload') { for (const f of a.slice(3, a.indexOf('--repo'))) { const n = path.basename(f); assert.ok(!r.arquivos[n] || a.includes('--clobber')); r.arquivos[n] = fs.readFileSync(f); } return ''; }
     if (a[1] === 'download') { fs.mkdirSync(o('--dir'), { recursive: true }); fs.writeFileSync(path.join(o('--dir'), o('--pattern')), r.arquivos[o('--pattern')]); return ''; }
-    if (a[1] === 'edit') { for (const x of Object.values(nuvem.soltas)) x.nova = false; r.rascunho = false; r.nova = true; return ''; }
+    if (a[1] === 'edit') { for (const x of Object.values(aqui)) x.nova = false; r.rascunho = false; r.nova = true; return ''; }
     throw new Error('não conheço ' + a.join(' '));
   };
   const falas = [], vai = (o = {}) => publicar({ saida, chave, commit: COMMIT, chama, pergunta: async (t, p) => { falas.push(t + p); return o.sim !== false; }, diz: (t) => falas.push(t), ...o });
@@ -49,9 +49,10 @@ test('a primeira versão, e depois só um mod novo', async () => {
     assert.equal(await m.vai(), 'v0.2.0');
     assert.deepEqual(Object.keys(m.nuvem.soltas['v0.2.0'].arquivos).sort(), ['PrimeMod_0.2.0_x64-setup.exe', 'a.pacote', 'b.pacote', 'lista.assinatura', 'lista.json', 'painel.pacote']);
     assert.ok(m.nuvem.soltas['v0.2.0'].nova && !m.nuvem.soltas['v0.2.0'].rascunho);
+    assert.deepEqual(Object.keys(m.nuvem.pagina['v0.2.0'].arquivos), ['PrimeMod_0.2.0_x64-setup.exe'], 'a página de download só tem o instalador'); assert.ok(m.nuvem.pagina['v0.2.0'].nova);
     m.pacote(lista(2, { a: '1.0.0', b: '1.0.1' })); m.nuvem.mudou = ['mods/b/mod.cpp', 'mods/a/a.test.mjs', 'LEIA.md', 'mods/_modelo/mod.cpp']; m.falas.length = 0;
     assert.equal(await m.vai(), 'v0.2.0-2'); assert.ok(m.falas.includes('  B: 1.0.0 para 1.0.1')); assert.ok(!m.falas.join().includes('A: '));
-    assert.equal(m.nuvem.soltas['v0.2.0-2'].notas, '- B: 1.0.0 para 1.0.1\n');
+    assert.equal(m.nuvem.pagina['v0.2.0-2'].notas, '- B: 1.0.0 para 1.0.1\n');
   } finally { m.fim(); }
 });
 

@@ -67,7 +67,7 @@ desenvolvimento como estava.
 ## Publicar e atualizar
 
 `node publicar.mjs --so-ver` confere o que está em `saida/` e diz o que mudaria para quem já tem. Sem o `--so-ver`, mostra o mesmo, pede que você escreva o nome da
-versão e envia para as versões do GitHub (`CakeDev4k/primemod`). Com o do Mac: `--mac <PrimeMod_x_universal.dmg>`. Ele recusa mod que mudou de código e não subiu de
+versão e envia: só os instaladores para a página de download (`CakeDev4k/primemod`), e os arquivos da atualização para as versões de `CakeDev4k/primemod-app`. Com o do Mac: `--mac <PrimeMod_x_universal.dmg>`. Ele recusa mod que mudou de código e não subiu de
 versão (ninguém receberia), lista mais velha que a publicada e código que ainda não está no GitHub.
 
 - **Por onde passa.** O app e o painel pedem em `threshold-editor.com/primemod/versoes/…`, e o site só aponta para o GitHub (`next.config.ts`). Mudou de casa, muda lá,

@@ -2,7 +2,8 @@
 #   saida\PrimeMod_<versao>_x64-setup.exe  e o que se entrega; instala tudo sem internet
 #   saida\pacote                           o mesmo, mais o instalador: e o que iria para o endereco das atualizacoes
 #   saida\pacote-mac                       o do Mac, para entrar no .dmg (LEIA.md)
-param([string] $Pasta = (Join-Path $HOME 'PrimeMod-chaves'), [string] $Saida, [string] $Assinador, [string] $Tauri)
+#   -SoMac: so o do Mac; o instalador e o pacote do Windows que ja estao em saida\ ficam como estao
+param([string] $Pasta = (Join-Path $HOME 'PrimeMod-chaves'), [string] $Saida, [string] $Assinador, [string] $Tauri, [switch] $SoMac)
 $ErrorActionPreference = 'Stop'
 if (!$Saida) { $Saida = Join-Path $PSScriptRoot 'saida' }
 if (!$Assinador) { $Assinador = Join-Path $PSScriptRoot '..\_shared\bin\ZXPSignCmd.exe' }
@@ -31,6 +32,8 @@ try {
     if ($r -notmatch 'verified successfully') { Stop-Aqui 'O painel nao foi assinado. Se foi a senha, rode de novo; senao, confira a internet. Nada foi mudado.' }
     [IO.Compression.ZipFile]::ExtractToDirectory("$para.zxp", $para)
   }
+  $feitos = @()
+  if (!$SoMac) {
   Write-Host 'Assinando o painel...'
   Add-Assinatura "$t\sem\painel" "$t\assinado"
   $chave | node "$Saida\mods\empacotar.mjs" "$t\dentro" $pem "$t\assinado" --senha-stdin | Out-Null
@@ -48,7 +51,8 @@ try {
   $chave | node "$Saida\mods\empacotar.mjs" "$t\pacote" $pem "$t\assinado" $app --senha-stdin
   if ($LASTEXITCODE) { Stop-Aqui 'O pacote nao foi montado. Nada foi mudado.' }
 
-  $feitos = @('pacote')
+  $feitos += 'pacote'
+  }
   if (Test-Path -LiteralPath "$Saida\mac\com.threshold.modspremiere") {
     Write-Host 'Mac...'
     $chave | node "$Saida\mods\empacotar.mjs" --mac "$t\sem-mac" $pem "$Saida\mac" --senha-stdin | Out-Null
@@ -62,6 +66,7 @@ try {
     if (Test-Path -LiteralPath "$Saida\$f") { Remove-Item -LiteralPath "$Saida\$f" -Recurse -Force }
     Copy-Item -LiteralPath "$t\$f" -Destination "$Saida\$f" -Recurse
   }
-  Copy-Item -LiteralPath $app $Saida -Force
+  if (!$SoMac) { Copy-Item -LiteralPath $app $Saida -Force }
 } finally { Remove-Item -LiteralPath $t -Recurse -Force -ErrorAction SilentlyContinue }
-Write-Host "Pronto: $Saida\$nome. Nada foi publicado." -ForegroundColor Green
+if (!$feitos) { Stop-Aqui "Nao ha nada do Mac em $Saida\mac." }
+Write-Host "Pronto: $($feitos -join ' e ') em $Saida. Nada foi publicado." -ForegroundColor Green

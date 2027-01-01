@@ -1,4 +1,5 @@
-// Publica o que o assinar.ps1 deixou em saida/: instalador, pacotes e lista, numa página de versões nova. Quem já tem o PrimeMod recebe em até
+// Publica o que o assinar.ps1 deixou em saida/. Os arquivos da atualização vão para as versões de primemod-app, de onde o app os busca; a página
+// de download, em primemod, leva só os instaladores. Quem já tem o PrimeMod recebe em até
 // um dia, quando fechar o Premiere. Só o dono roda: mostra o que muda e pergunta antes de enviar.
 //   node publicar.mjs [--mac <PrimeMod_x_universal.dmg>] [--notas <arquivo .md>] [--so-ver]
 // --so-ver confere tudo e diz o que mudaria, sem enviar nada.
@@ -11,6 +12,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { juntar } from '../modspremiere/juntar.mjs';
 import { confirmar, gh, REPO } from '../modspremiere/avisos.mjs';
+export const PAGINA = 'CakeDev4k/primemod';
 const aqui = path.dirname(fileURLToPath(import.meta.url)), { conferir } = createRequire(import.meta.url)('../modspremiere/js/instalados.js');
 
 /// O que muda para quem já tem. mexidos: pastas de mods com código novo desde a última; sem versão nova, ninguém receberia o conserto.
@@ -50,12 +52,12 @@ export async function publicar({ saida, dmg, notas, soVer, chave, commit, chama 
   try {
     const todas = JSON.parse(chama('release', 'list', '--repo', REPO, '--limit', '200', '--json', 'tagName,isLatest,isDraft')), atual = todas.find((r) => r.isLatest);
     // O código precisa estar no ar antes: a licença pede, e é dele que se vê o que mudou.
-    try { chama('api', `repos/${REPO}/commits/${commit}`, '--jq', '.sha'); } catch (e) { throw new Error(`O código desta versão (${commit.slice(0, 7)}) ainda não está no GitHub. Envie antes`); }
+    try { chama('api', `repos/${PAGINA}/commits/${commit}`, '--jq', '.sha'); } catch (e) { throw new Error(`O código desta versão (${commit.slice(0, 7)}) ainda não está no GitHub. Envie antes`); }
     let velha = null, arquivos = [];
     if (atual) {
       chama('release', 'download', atual.tagName, '--repo', REPO, '--pattern', 'lista.json', '--dir', path.join(t, 'velha'));
       velha = JSON.parse(fs.readFileSync(path.join(t, 'velha', 'lista.json'), 'utf8'));
-      arquivos = chama('api', `repos/${REPO}/compare/${atual.tagName}...${commit}`, '--jq', '.files[].filename').split(/\r?\n/).filter(Boolean);
+      arquivos = chama('api', `repos/${PAGINA}/compare/${atual.tagName}...${commit}`, '--jq', '.files[].filename').split(/\r?\n/).filter(Boolean);
     }
     const { linhas, erros } = comparar(nova, velha, mexeu(arquivos));
     diz(atual ? `Hoje está no ar a ${atual.tagName}. O que muda:` : 'Ainda não há nenhuma versão no ar. Esta é a primeira:'); for (const l of linhas) diz('  ' + l);
@@ -68,11 +70,17 @@ export async function publicar({ saida, dmg, notas, soVer, chave, commit, chama 
     if (soVer) { diz('Só conferi. Nada foi enviado.'); return ''; }
     if (!await pergunta('\nIsto chega a todo mundo que tem o PrimeMod. Não tem como desfazer em quem já recebeu.', nome)) { diz('Nada foi enviado.'); return ''; }
     const texto = path.join(t, 'notas.md'); fs.writeFileSync(texto, notas ? fs.readFileSync(notas) : linhas.map((l) => '- ' + l).join('\n') + '\n');
-    // Primeiro escondida, com tudo dentro; só então vira a mais nova. Ninguém pega uma versão pela metade.
-    chama('release', 'create', nome, '--repo', REPO, '--draft', '--target', commit, '--title', 'PrimeMod ' + nome.slice(1), '--notes-file', texto);
-    try { chama('release', 'upload', nome, ...vai, '--repo', REPO); } catch (e) { throw new Error(`O envio parou no meio. A ${nome} ficou escondida e ninguém a recebe: apague-a no GitHub e rode de novo.\n${e.stderr || e.message}`); }
-    chama('release', 'edit', nome, '--repo', REPO, '--draft=false', '--latest');
-    diz(`No ar: https://github.com/${REPO}/releases/tag/${nome}`);
+    const daqui = path.join(t, 'leia.md'); fs.writeFileSync(daqui, `Arquivos que o PrimeMod baixa sozinho para se atualizar. Para instalar, use a [página do PrimeMod](https://github.com/${PAGINA}/releases/latest).\n`);
+    // Primeiro escondidas, com tudo dentro; só então viram as mais novas. Ninguém pega uma versão pela metade.
+    chama('release', 'create', nome, '--repo', PAGINA, '--draft', '--target', commit, '--title', 'PrimeMod ' + nome.slice(1), '--notes-file', texto);
+    chama('release', 'create', nome, '--repo', REPO, '--draft', '--title', 'Arquivos da atualização ' + nome.slice(1), '--notes-file', daqui);
+    try {
+      chama('release', 'upload', nome, ...vai.filter((f) => /^PrimeMod_.*\.(exe|dmg)$/.test(path.basename(f))), '--repo', PAGINA);
+      chama('release', 'upload', nome, ...vai, '--repo', REPO);
+    } catch (e) { throw new Error(`O envio parou no meio. A ${nome} ficou escondida e ninguém a recebe: apague-a em ${PAGINA} e em ${REPO} e rode de novo.\n${e.stderr || e.message}`); }
+    // A página antes: quem recebe a atualização já encontra o instalador dela lá.
+    for (const r of [PAGINA, REPO]) chama('release', 'edit', nome, '--repo', r, '--draft=false', '--latest');
+    diz(`No ar: https://github.com/${PAGINA}/releases/tag/${nome}`);
     return nome;
   } finally { fs.rmSync(t, { recursive: true, force: true }); }
 }
