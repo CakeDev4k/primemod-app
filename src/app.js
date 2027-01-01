@@ -226,7 +226,7 @@
     const levar = e.mods.filter((m) => m.nova && !(semUso(m) && m.item.situacao === 'ausente') && (primeira || m.item.situacao !== 'ausente'));
     const n = levar.length + (e.painel_novo ? 1 : 0);
     const levarTudo = () => instalar(levar.map((m) => m.id), !!e.painel_novo, primeira);
-    // Fechado no X, ou com só parte dos mods, o convite vira um botão discreto preso embaixo da lista. As atualizações não têm X.
+    // Fechado no X, ou com só parte dos mods, o convite vira um botão discreto no topo da lista. As atualizações não têm X.
     const todos = e.mods.filter((m) => m.nova && !(semUso(m) && m.item.situacao === 'ausente')), convida = primeira && !semConvite;
     tudoDepois = !convida && (n && primeira || todos.some((m) => m.item.situacao === 'ausente')) ? () => instalar(todos.map((m) => m.id), !!e.painel_novo, primeira) : null;
     if (n && !(primeira && semConvite) && (primeira || n > 0 && (e.painel_novo || levar.length > 1))) {
@@ -295,6 +295,7 @@
     // Abre num mod, que tem animação para mostrar.
     if (!itens.some((m) => m.id === escolhido)) escolhido = (itens.find((m) => !['painel', 'parenting'].includes(m.id)) || itens[itens.length - 1]).id;
     l.textContent = '';
+    if (tudoDepois) { const t = botao('Instalar tudo', tudoDepois, 'tudo'); if (e.aberto) t.title = tr('Feche o Premiere para instalar'); l.append(t); }
     for (const [g, nome] of Icones.GRUPOS) {
       const daqui = itens.filter((m) => m.grupo === g); if (!daqui.length) continue;
       const s = el('div', g); s.append(el('h3', '', nome));
@@ -314,7 +315,6 @@
     // O app já procura sozinho; este é para quem não quer esperar. Só lê, então vale com o Premiere aberto.
     const b = el('button', 'texto', 'Procurar atualizações'); b.id = 'buscar'; b.disabled = ocupado || procurando; b.onclick = procurar; l.append(b);
     if (removerTudo) l.append(botao('Remover o PrimeMod', removerTudo, 'texto'));
-    if (tudoDepois) { const q = el('div', 'pe-lista'), t = botao('Instalar tudo', tudoDepois, 'tudo'); if (e.aberto) t.title = tr('Feche o Premiere para instalar'); q.append(t); l.append(q); }
     l.scrollTop = onde;
     if (foco) { const b = l.querySelector('[data-id="' + foco + '"]'); if (b) b.focus({ preventScroll: true }); }
     if (mostrar) l.querySelector('[aria-current=true]').scrollIntoView({ block: 'nearest', inline: 'nearest' });
