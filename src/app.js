@@ -340,7 +340,7 @@
   // Só a versão que a pessoa tem, ou a que vai receber. Quem ainda não tem o mod não quer saber o que mudou nele.
   function verMudou(m, situacao) {
     const u = m.mudou, t = u && situacao !== 'ausente' && u.versao === (m.nova || m.item.versao) && (u.textos[Idioma.qual()] || u.textos.en || u.textos.pt) || [];
-    $('#mudou').hidden = !t.length; $('#mudou').className = m.nova ? 'nova' : ''; $('#mudou h3').textContent = t.length ? tr('O que mudou na ' + u.versao) : '';
+    $('#mudou').hidden = !t.length; if (t.length) $('#mudou h3').replaceChildren(Icones.icone('etiqueta'), tr('O que mudou na ' + u.versao));
     // Já vêm no idioma da pessoa: não passam pelo tradutor.
     $('#mudou ul').replaceChildren(...t.map((x) => { const i = document.createElement('li'); i.textContent = x; return i; }));
   }
