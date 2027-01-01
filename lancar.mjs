@@ -30,11 +30,20 @@ export function notas(mods, velha, fixas) {
 // fs.cpSync derruba o Node com acento no caminho.
 function copiar(de, para) { fs.mkdirSync(para, { recursive: true }); for (const f of fs.readdirSync(de, { withFileTypes: true })) { const a = path.join(de, f.name), b = path.join(para, f.name); if (f.isDirectory()) copiar(a, b); else fs.copyFileSync(a, b); } }
 function roda(nome, programa, args, o = {}) {
-  return new Promise((ok, ruim) => execFile(programa, args, { maxBuffer: 64e6, windowsHide: true, ...o }, (e, s, r) => { if (e) return ruim(new Error(`${nome} falhou:\n${(s + '\n' + r).trim().split(/\r?\n/).filter((l) => !/^\s*$|^ok |^# Subtest|^    ok/.test(l)).slice(-40).join('\n')}`)); ok(s); }));
+  return new Promise((ok, ruim) => execFile(programa, args, { maxBuffer: 64e6, windowsHide: true, ...o }, (e, s, r) => { if (!e) return ok(s);
+    const l = (s + '\n' + r).trim().split(/\r?\n/).filter((x) => !/^\s*$|^\s*ok |^\s*# Subtest/.test(x)), i = l.findIndex((x) => /^\s*not ok/.test(x));
+    ruim(new Error(`${nome} falhou:\n${(i < 0 ? l.slice(-25) : l.slice(i, i + 25)).join('\n')}`));
+  }));
 }
 // Espera todos, e só então conta o que falhou: parar no primeiro deixaria os outros rodando soltos.
 async function todos(ps) { const r = await Promise.allSettled(ps), e = r.filter((x) => x.status === 'rejected'); if (e.length) throw new Error(e.map((x) => x.reason.message).join('\n\n')); }
 
+// Nada com o caminho desta máquina, nem com DLL que um PC limpo não tem.
+async function limpos(feitos) {
+  const eu = ('Users\\' + process.env.USERNAME).toLowerCase();
+  for (const f of feitos) { const b = fs.readFileSync(f); for (const c of ['latin1', 'utf16le']) if (b.toString(c).toLowerCase().includes(eu)) throw new Error(`${f} leva o caminho desta máquina`); }
+  await roda('depende.mjs', process.execPath, [path.join(aqui, 'depende.mjs'), ...feitos]);
+}
 // Quatro arquivos por vez. Alguns medem tempo e falham com o PC ocupado: o que falhou roda de novo sozinho, e só aí vale.
 export async function testes(arquivos, diz, um = (f) => roda(path.basename(f), process.execPath, ['--test', f])) {
   const fila = [...arquivos], ruins = [];
@@ -57,8 +66,9 @@ export async function lancar({ soVer, ensaio, projeto = path.join(aqui, '..', 'm
   try {
     fs.mkdirSync(vai, { recursive: true });
     const mods = path.join(vai, 'mods'), app = path.join(vai, 'primemod-app');
+    // O fim de linha igual ao do projeto dos mods: um teste compara os textos dos dois.
     // Sempre do que está registrado: o que outra conversa ainda está escrevendo fica de fora.
-    git(vai, 'clone', '-q', '--local', '--no-hardlinks', projeto, mods); git(mods, 'checkout', '-q', commit); git(vai, 'clone', '-q', '--local', '--no-hardlinks', aqui, app); git(app, 'checkout', '-q', doApp);
+    git(vai, 'clone', '-q', '--local', '--no-hardlinks', projeto, mods); git(mods, 'checkout', '-q', commit); git(vai, 'clone', '-q', '--local', '--no-hardlinks', '-c', 'core.autocrlf=false', aqui, app); git(app, 'checkout', '-q', doApp);
     fs.symlinkSync(mods, path.join(vai, 'modspremiere'), 'junction'); // os testes do app procuram o projeto por este nome
     const lista = ler(path.join(mods, 'mods')).map((m) => ({ ...m, mudou: lerMudou(m, path.join(mods, 'mods')) }));
     const nova = { numero: Infinity, mods: lista, painel: { versao: /ExtensionBundleVersion="([^"]+)"/.exec(fs.readFileSync(path.join(mods, 'CSXS', 'manifest.xml'), 'utf8'))[1] }, app: { versao: vApp } };
@@ -79,25 +89,23 @@ export async function lancar({ soVer, ensaio, projeto = path.join(aqui, '..', 'm
     if (M.nativo) { await ps('build.ps1', path.join(mods, 'build.ps1')); fs.rmSync(path.join(mods, 'nativo', 'target'), { recursive: true, force: true }); }
     else for (const id of M.mods) await ps('build.ps1 ' + id, path.join(mods, 'build.ps1'), '-So', id);
     for (const e of M.efeitos) if (fs.existsSync(path.join(mods, 'efeitos', e, 'montar.ps1'))) await ps('efeito ' + e, path.join(mods, 'efeitos', e, 'montar.ps1'), '-Alvo', 'aex');
-    if (appMexeu) {
+    const binarios = (d) => (fs.existsSync(d) ? fs.readdirSync(d).filter((f) => /\.(dll|exe|aex)$/.test(f)).map((f) => path.join(d, f)) : []);
+    feitos.push(...['', 'mods', 'efeito'].flatMap((d) => binarios(path.join(mods, 'bin', d))));
+    await limpos(feitos);
+
+    // ---- testar: tudo junto, menos o motor, que usa uma chave fixa do registro e só vale a pena quando ele muda
+    diz(appMexeu ? 'Testando, e compilando o app ao mesmo tempo…' : 'Testando…');
+    const compila = (async () => {
+      if (!appMexeu) return;
       // O alvo de sempre, para não compilar tudo de novo. As opções são as do preparar.ps1: sem caminho desta máquina e com o Visual C++ embutido.
       const alvo = path.join(aqui, 'src-tauri', 'target'), sep = String.fromCharCode(31);
       await roda('tauri build', process.execPath, [tauri, 'build', '--no-bundle', '--', '--offline'], { cwd: app, env: { ...process.env, CARGO_TARGET_DIR: alvo, CARGO_ENCODED_RUSTFLAGS: [`--remap-path-prefix=${process.env.USERPROFILE}=.`, '-Ctarget-feature=+crt-static', '-Clink-arg=/PDBALTPATH:%_PDB%'].join(sep) } });
-      fs.copyFileSync(path.join(alvo, 'release', 'primemod.exe'), path.join(vai, 'primemod.exe')); feitos.push(path.join(vai, 'primemod.exe'));
-    }
-    const binarios = (d) => (fs.existsSync(d) ? fs.readdirSync(d).filter((f) => /\.(dll|exe|aex)$/.test(f)).map((f) => path.join(d, f)) : []);
-    feitos.push(...['', 'mods', 'efeito'].flatMap((d) => binarios(path.join(mods, 'bin', d))));
-    const eu = ('Users\\' + process.env.USERNAME).toLowerCase();
-    for (const f of feitos) { const b = fs.readFileSync(f); for (const c of ['latin1', 'utf16le']) if (b.toString(c).toLowerCase().includes(eu)) throw new Error(`${f} leva o caminho desta máquina`); }
-    await roda('depende.mjs', process.execPath, [path.join(aqui, 'depende.mjs'), ...feitos]);
-
-    // ---- testar: tudo junto, menos o motor, que usa uma chave fixa do registro e só vale a pena quando ele muda
-    diz('Testando…');
+      fs.copyFileSync(path.join(alvo, 'release', 'primemod.exe'), path.join(vai, 'primemod.exe')); await limpos([path.join(vai, 'primemod.exe')]);
+    })();
     const gerais = fs.readdirSync(path.join(mods, 'testes')).filter((f) => f.endsWith('.test.mjs') && (M.nativo || f !== 'motor.test.mjs')).map((f) => path.join(mods, 'testes', f));
-    await todos([
+    await todos([compila, testes(gerais, diz),
       roda('Os testes do app', process.execPath, ['--test', path.join(app, 'testes', 'demo.test.mjs'), path.join(app, 'testes', 'publicar.test.mjs'), path.join(app, 'testes', 'lancar.test.mjs')]),
       roda('A governança', process.execPath, [path.join(aqui, '..', '..', 'governanca', 'verificar.mjs')]), (async () => { for (const id of M.mods) await ps('Os testes de ' + id, path.join(mods, 'testar.ps1'), '-So', id); })()]);
-    await testes(gerais, diz);
 
     if (ensaio) { diz(`Ensaio pronto em ${Math.round((Date.now() - comeco) / 1000)} s. Nada foi assinado nem enviado.`); return ''; }
 
