@@ -94,13 +94,15 @@ fn instala_atualiza_volta_e_remove() {
 
     m.n.remover(A).unwrap();
     assert_eq!((m.m(A).situacao, m.m(B).situacao, m.sobras().len()), ("ausente", "ok", 0));
+    // O Mac não lista a pasta em ordem, e aqui só importa quais ficaram.
+    let em_ordem = |p: &str| { let mut v = arquivos(&m.d.path().join(p)); v.sort(); v };
     // Os três primeiros são anotações nossas; os outros, da pessoa: um tema, e o que devolve o projeto ao que era.
     for f in ["conferencia.json", "relatos.json", "selos-123.txt", "temas.json", "expressoes.json", "expressoes-antigas.txt", "de-outro.txt"] { por(m.d.path().join("local").join(f), b"x"); }
     m.n.remover_tudo().unwrap();
     assert_eq!(m.n.item(None).situacao, "ausente");
-    assert_eq!(arquivos(&m.d.path().join("local")), ["de-outro.txt", "expressoes-antigas.txt", "expressoes.json", "temas.json"], "só sai o que é nosso");
+    assert_eq!(em_ordem("local"), ["de-outro.txt", "expressoes-antigas.txt", "expressoes.json", "temas.json"], "só sai o que é nosso");
     m.n.esquecer_criados();
-    assert_eq!(arquivos(&m.d.path().join("local")), ["de-outro.txt", "expressoes-antigas.txt", "expressoes.json"]);
+    assert_eq!(em_ordem("local"), ["de-outro.txt", "expressoes-antigas.txt", "expressoes.json"]);
     assert!(!m.d.path().join("remoto").exists());
 }
 
