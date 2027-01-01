@@ -11,9 +11,17 @@ pub struct Mod {
     #[serde(default)] pub grupo: String, #[serde(default)] pub icone: String, pub premiere: Faixa, pub lacre: String,
     /// O efeito de vídeo que vem com o mod, se tem.
     #[serde(default)] pub efeito: String,
+    /// O nome e o resumo em outros idiomas: idioma -> em português -> traduzido.
+    #[serde(default)] pub idiomas: BTreeMap<String, BTreeMap<String, String>>,
 }
 #[derive(Deserialize, Serialize, Clone)]
-pub struct Painel { pub versao: String, pub arquivos: BTreeMap<String, String> }
+pub struct Painel {
+    pub versao: String, pub arquivos: BTreeMap<String, String>,
+    /// No Mac, o que o painel já traz: lá não há mods para instalar um a um. Só serve para a tela contar.
+    #[serde(default)] pub ferramentas: Vec<Ferramenta>,
+}
+#[derive(Deserialize, Serialize, Clone)]
+pub struct Ferramenta { pub nome: String, #[serde(default)] pub idiomas: BTreeMap<String, BTreeMap<String, String>> }
 #[derive(Deserialize, Serialize, Clone)]
 pub struct App { pub versao: String, pub arquivo: String, pub sha256: String }
 #[derive(Deserialize, Serialize, Clone)]
@@ -37,37 +45,65 @@ pub fn caminho_certo(c: &str) -> bool {
 pub fn nome_de_efeito(n: &str) -> bool { !n.is_empty() && n.len() <= 40 && n.bytes().all(|b| b.is_ascii_alphanumeric()) && caminho_certo(n) }
 fn hash_certo(h: &str) -> bool { h.len() == 64 && h.bytes().all(|b| b.is_ascii_hexdigit()) }
 
-pub fn ler(chave: &str, texto: &[u8], assinatura: &[u8], ultima: u64) -> Result<Lista, String> {
+/// `mac`: a lista do Mac é outra, com outro nome, e uma não serve no lugar da outra.
+pub fn ler(chave: &str, texto: &[u8], assinatura: &[u8], ultima: u64, mac: bool) -> Result<Lista, String> {
     if !conferir(chave, texto, assinatura) { return Err("A lista de mods não tem a assinatura do PrimeMod. Nada foi mudado".into()); }
     let l: Lista = serde_json::from_slice(texto).map_err(|_| "A lista de mods é de outra versão do app")?;
-    if l.tipo != "primemod-lista" { return Err("O arquivo recebido não é a lista de mods".into()); }
+    if l.tipo != if mac { "primemod-lista-mac" } else { "primemod-lista" } { return Err("O arquivo recebido não é a lista de mods".into()); }
     // Uma lista velha, mesmo verdadeira, traria de volta um mod retirado.
     if l.numero < ultima { return Err("A lista recebida é mais antiga que a última. Nada foi mudado".into()); }
     let certa = l.mods.iter().all(|m| id_certo(&m.id) && hash_certo(&m.lacre) && (m.efeito.is_empty() || nome_de_efeito(&m.efeito)))
         && !l.painel.arquivos.is_empty() && l.painel.arquivos.iter().all(|(c, h)| caminho_certo(c) && hash_certo(h))
-        && l.app.as_ref().map_or(true, |a| caminho_certo(&a.arquivo) && !a.arquivo.contains('/') && a.arquivo.ends_with(".exe") && hash_certo(&a.sha256));
+        && l.app.as_ref().map_or(true, |a| caminho_certo(&a.arquivo) && !a.arquivo.contains('/') && a.arquivo.ends_with(if mac { ".dmg" } else { ".exe" }) && hash_certo(&a.sha256));
     if !certa { return Err("A lista de mods tem um nome que não serve".into()); }
     Ok(l)
 }
 
 pub struct Lacre { pub versao: String, pub arquivos: BTreeMap<String, String> }
 
-/// O lacre de um mod: os arquivos dele e o SHA-256 de cada um.
-pub fn ler_lacre(chave: &str, id: &str, texto: &[u8], assinatura: &[u8]) -> Option<Lacre> {
+/// Um efeito que o lacre traz: no Windows é o arquivo `<Nome>.aex`; no Mac, a pasta `<Nome>.plugin`.
+pub struct Efeito { pub nome: String, pub arquivos: BTreeMap<String, String> }
+pub fn peca(nome: &str, mac: bool) -> String { format!("{nome}.{}", if mac { "plugin" } else { "aex" }) }
+impl Lacre {
+    pub fn efeitos(&self, mac: bool) -> Vec<Efeito> {
+        let mut v: Vec<Efeito> = vec![];
+        for (a, h) in &self.arquivos {
+            let topo = a.split('/').next().unwrap_or("");
+            let Some(nome) = topo.strip_suffix(if mac { ".plugin" } else { ".aex" }) else { continue };
+            if v.last().is_none_or(|e| e.nome != nome) { v.push(Efeito { nome: nome.into(), arquivos: BTreeMap::new() }); }
+            v.last_mut().unwrap().arquivos.insert(a.clone(), h.clone());
+        }
+        v
+    }
+}
+
+/// O lacre de um mod: os arquivos dele e o SHA-256 de cada um. No Mac não há mods em DLL: cada um é um efeito, e o lacre diz
+/// `sistema=mac`. O de um sistema não vale no outro.
+pub fn ler_lacre(chave: &str, id: &str, texto: &[u8], assinatura: &[u8], mac: bool) -> Option<Lacre> {
     if !conferir(chave, texto, assinatura) { return None; }
     let t = std::str::from_utf8(texto).ok()?.strip_prefix("primemod-mod 1\n")?;
-    let (mut l, mut dono) = (Lacre { versao: String::new(), arquivos: BTreeMap::new() }, "");
+    let (mut l, mut dono, mut sistema) = (Lacre { versao: String::new(), arquivos: BTreeMap::new() }, "", "");
     for (n, v) in t.lines().filter_map(|l| l.split_once('=')) {
         let arquivo = match n {
             "id" => { dono = v; continue }
             "versao" => { l.versao = v.into(); continue }
+            "sistema" => { sistema = v; continue }
             "sha256" => "mod.dll",
             _ => match n.strip_prefix("arquivo:") { Some(a) => a, None => continue },
         };
-        if !caminho_certo(arquivo) || arquivo.contains('/') || !hash_certo(v) || arquivo.strip_suffix(".aex").is_some_and(|n| !nome_de_efeito(n)) { return None; }
+        // Pasta dentro da pasta, só a de um efeito do Mac.
+        let certo = match arquivo.split_once('/') {
+            Some((topo, resto)) => mac && resto.starts_with("Contents/") && topo.strip_suffix(".plugin").is_some_and(nome_de_efeito),
+            None => !mac && arquivo.strip_suffix(".aex").is_none_or(nome_de_efeito),
+        };
+        if !caminho_certo(arquivo) || !certo || !hash_certo(v) { return None; }
         l.arquivos.insert(arquivo.into(), v.into());
     }
-    (dono == id && !l.versao.is_empty() && l.arquivos.contains_key("mod.dll")).then_some(l)
+    let completo = if mac {
+        let e = l.efeitos(true);
+        !e.is_empty() && e.iter().all(|e| e.arquivos.contains_key(&format!("{0}.plugin/Contents/MacOS/{0}", e.nome)) && e.arquivos.contains_key(&format!("{}.plugin/Contents/Info.plist", e.nome)))
+    } else { l.arquivos.contains_key("mod.dll") };
+    (dono == id && !l.versao.is_empty() && (sistema == "mac") == mac && completo).then_some(l)
 }
 
 #[cfg(test)]

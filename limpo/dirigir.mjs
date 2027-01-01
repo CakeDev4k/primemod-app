@@ -18,27 +18,28 @@ async function abrir(args) {
     foto: async (nome) => fs.writeFileSync(path.join(saida, nome + '.png'), Buffer.from((await cdp('Page.captureScreenshot')).data, 'base64')),
     fecha: async () => { w.close(); p.kill(); for (let i = 0; i < 50; i++) { await S(300); try { await fetch(`http://127.0.0.1:${porta}/json`); } catch { break; } } await S(500); }
   };
-  await a.ate(`document.querySelector('#corpo')?.children.length`, 'a tela carregar');
-  await a.js(`window.B=(t,em=document)=>[...em.querySelectorAll('button')].find(b=>b.textContent===t); window.L=(n)=>[...document.querySelectorAll('.item')].find(x=>x.querySelector('b').textContent===n)`);
+  // Na primeira vez ele pergunta o idioma, e a lista so aparece depois da resposta.
+  await a.ate(`document.querySelector('#linguas')?.open || document.querySelector('#lista')?.children.length`, 'a tela carregar');
+  if (await a.js(`return document.querySelector('#linguas').open`)) {
+    await a.foto('0-idioma'); await a.js(`document.querySelector('#linguas [lang=pt]').click()`);
+    if (await a.ate(`document.querySelector('#apoio').open`, 'o convite para apoiar')) await a.js(`document.querySelector('#apoio form button').click()`);
+  }
+  await a.ate(`document.querySelector('#lista')?.children.length`, 'a lista carregar');
+  await a.js(`window.B=(t,em=document)=>[...em.querySelectorAll('button')].find(b=>b.textContent===t); window.L=(n)=>{ const b=[...document.querySelectorAll('#lista [data-id]')].find(x=>x.querySelector('span').textContent===n); if(!b) return null; b.click(); return document.querySelector('#cena'); }`);
   return a;
 }
 const RECADO = `document.querySelector('#recado').textContent`, CARTAO = `document.querySelector('#instala')?.classList.contains('pronto')`;
 
 try {
   let a = await abrir([]);
-  await S(1500); await a.foto('1-sem-endereco');
-  console.log('  sem endereco publicado, a tela diz: ' + JSON.stringify(await a.js(`return ${RECADO}||document.querySelector('#corpo').innerText.slice(0,120)`)));
-  await a.fecha();
-
-  a = await abrir(['--de', pacote]);
   await a.ate(`B('Instalar tudo')`, 'aparecer Instalar tudo'); await a.foto('2-antes');
   await a.js(`B('Instalar tudo').click()`); await a.ate(CARTAO, 'terminar de instalar'); await S(900); await a.foto('3-instalado');
   const todos = JSON.parse(fs.readFileSync(path.join(pacote, 'lista.json'), 'utf8')).mods, m = todos[0];
   diz(fs.existsSync(path.join(painel, 'CSXS', 'manifest.xml')) && mods().length === todos.length, `painel e ${mods().length} de ${todos.length} mods instalados`);
   const aex = todos.filter((x) => x.efeito).map((x) => path.join(process.env.ProgramFiles, 'Adobe', 'Common', 'Plug-ins', '7.0', 'MediaCore', 'Threshold', x.efeito, x.efeito + '.aex'));
   diz(aex.length && aex.every((f) => fs.existsSync(f)), `${aex.length} efeito(s) na pasta da Adobe`);
-  await a.js(`document.querySelector('#instala button').click(); document.querySelector('#aba-ver').click()`); await S(900); await a.foto('4-o-que-muda');
-  diz(await a.js(`return document.querySelectorAll('#lista button').length>1`), 'aba O que muda abre'); await a.js(`document.querySelector('#aba-mods').click()`);
+  await a.js(`document.querySelector('#instala button').click()`); await S(900); await a.foto('4-lista');
+  diz(await a.js(`return document.querySelectorAll('#lista [data-id]').length>2 && !!document.querySelector('#palco svg').children.length`), 'a lista e a animacao do mod aparecem');
 
   const dll = path.join(inst, m.id, 'mod.dll'), certo = fs.readFileSync(dll), nome = await a.js(`return (await window.__TAURI__.core.invoke('estado',{buscar:false})).mods.find(x=>x.id===${JSON.stringify(m.id)}).nome`), n = JSON.stringify(nome);
   fs.writeFileSync(dll, Buffer.concat([certo, Buffer.from('x')]));
@@ -51,10 +52,14 @@ try {
   await a.js(`document.querySelector('#pergunta [value=sim]').click()`); await a.ate(`/removido/.test(${RECADO})`, 'remover um mod');
   diz(!mods().includes(m.id) && mods().length === todos.length - 1, 'remover um mod tira so ele');
 
+  // O que o painel e os mods deixam depois de usados: aqui o Premiere nunca abriu, entao nada disso existiria.
+  const usados = ['log.txt', 'conferencia.json', 'relatos.json', 'selos-123.txt', 'temas.json'].map((f) => path.join(local, f));
+  fs.mkdirSync(local, { recursive: true }); for (const f of usados) fs.writeFileSync(f, '{}');
   await a.js(`B('Remover o PrimeMod').click(); document.querySelector('#pergunta input').checked=true; document.querySelector('#pergunta [value=sim]').click()`);
   await a.ate(`/PrimeMod removido/.test(${RECADO})`, 'remover tudo'); await a.foto('5-removido');
   diz(!fs.existsSync(painel) && !mods().length, 'remover tudo tira o painel e os mods');
   diz(!aex.some((f) => fs.existsSync(f)), 'e os efeitos');
+  diz(!usados.some((f) => fs.existsSync(f)), 'e o que foi anotado durante o uso');
   await a.fecha();
 } catch (e) { diz(false, 'parou: ' + e.message); vivo?.kill(); process.exit(1); }
 process.exit(0);

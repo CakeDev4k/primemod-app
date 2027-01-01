@@ -6,22 +6,49 @@
   <link rel="stylesheet" href="estilo.css">
 </head>
 <body>
-  <header><h1>PrimeMod</h1><span id="premiere"></span><button type="button" id="buscar" class="menor">Procurar atualizações</button></header>
-  <nav id="abas" role="tablist"><button type="button" role="tab" id="aba-mods" aria-controls="corpo" aria-selected="true">Mods</button><button type="button" role="tab" id="aba-ver" aria-controls="ver" aria-selected="false">O que muda</button></nav>
-  <main id="corpo" aria-live="polite"></main>
-  <main id="ver" hidden>
-    <nav id="lista" aria-label="Mods"></nav>
-    <section id="cena">
-      <div class="topo"><div class="cresce"><h2 id="cena-nome"></h2><p id="cena-fala"></p></div><span id="cena-acao"></span></div>
-      <div id="palco"><svg viewBox="0 0 640 360" role="img" aria-labelledby="cena-legenda"></svg><button type="button" id="pausa"></button></div>
-      <div id="lados"><button type="button" id="lado-sem"><i></i><span>Sem o mod</span></button><button type="button" id="lado-com"><i></i><span>Com o mod</span></button></div>
-      <p id="cena-legenda"></p>
-      <h3>Como usar</h3><ol id="passos"></ol>
-    </section>
+  <div id="topo" data-tauri-drag-region>
+  <img id="logo" src="img/logo.png" alt="" data-tauri-drag-region>
+  <nav id="abas" role="tablist" data-tauri-drag-region><button type="button" role="tab" id="aba-mods" aria-controls="corpo" aria-selected="true"><span>Mods</span></button><button type="button" role="tab" id="aba-creditos" aria-controls="creditos" aria-selected="false"><span>Créditos</span></button></nav>
+  <span id="premiere" data-tauri-drag-region></span><button type="button" id="apoiar" class="so-icone" hidden></button><button type="button" id="idioma" class="so-icone"></button>
+  <span id="janela" hidden><button type="button" id="jan-min"><svg viewBox="0 0 10 10"><path d="M0 5.500h10"/></svg></button><button type="button" id="jan-max"><svg viewBox="0 0 10 10"><path d="M.5.500h9v9h-9z"/></svg></button><button type="button" id="jan-fechar"><svg viewBox="0 0 10 10"><path d="M.5.500l9 9M9.500.500l-9 9"/></svg></button></span>
+  </div>
+  <main id="corpo">
+    <div id="avisos" aria-live="polite"></div>
+    <div id="ver">
+      <nav id="lista" aria-label="Mods"></nav>
+      <div id="divisa" role="separator" aria-orientation="vertical" tabindex="0"></div>
+      <section id="cena" hidden>
+        <div class="topo"><div class="cresce"><h2 id="cena-nome"></h2><p id="cena-fala"></p><small id="cena-alerta" class="alerta"></small></div><span id="cena-acao"></span></div>
+        <div id="mostra">
+          <div id="palco"><svg viewBox="0 0 640 360" role="img" aria-labelledby="cena-legenda"></svg></div>
+          <div id="lados"><button type="button" id="pausa"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="p" d="M5.500 3.500v9M10.500 3.500v9"/><path class="t" d="M5.250 3.250v9.500L12.750 8z"/></svg></button><button type="button" id="lado-sem"><i></i><span>Sem o mod</span></button><button type="button" id="lado-com"><i></i><span>Com o mod</span></button></div>
+          <p id="cena-legenda"></p>
+        </div>
+        <div id="uso"><h3>Como usar</h3><ol id="passos"></ol></div>
+        <p id="cena-credito" class="nota"></p>
+      </section>
+    </div>
   </main>
+  <div id="espia" aria-hidden="true" hidden><svg viewBox="0 0 640 360"></svg><p></p></div>
+  <main id="creditos" hidden></main>
   <footer id="pe" hidden><span id="recado" role="status"></span><span id="barra" hidden><i></i></span></footer>
   <dialog id="pergunta"><form method="dialog"><h2></h2><p></p><label hidden><input type="checkbox"><span></span></label><div class="dupla"><button value="" class="menor">Cancelar</button><button value="sim" class="menor forte"></button></div></form></dialog>
+  <dialog id="linguas" aria-labelledby="linguas-titulo"><h2 id="linguas-titulo"></h2><p></p><div class="opcoes"></div></dialog>
+  <dialog id="apoio" aria-labelledby="apoio-titulo"><h2 id="apoio-titulo"></h2><form method="dialog"><button class="so-icone"></button></form><div class="opcoes"></div><div class="fim"><p></p></div><img class="coelho" src="img/coelho-joia.webp" alt=""></dialog>
+  <script src="idioma.js"></script>
+  <script src="textos/en.js"></script>
+  <script src="textos/es.js"></script>
+  <script src="textos/fr.js"></script>
+  <script src="textos/de.js"></script>
+  <script src="textos/it.js"></script>
+  <script src="textos/ja.js"></script>
+  <script src="textos/ko.js"></script>
+  <script src="textos/ru.js"></script>
+  <script src="textos/zh.js"></script>
+  <script src="textos-app.js"></script>
+  <script src="bandeiras.js"></script>
   <script src="icones.js"></script>
+  <script src="parceiros.js"></script>
   <script src="demo.js"></script>
   <script src="cenas.js"></script>
   <script src="cenas-app.js"></script>

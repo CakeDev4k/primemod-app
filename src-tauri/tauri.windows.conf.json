@@ -1,0 +1,6 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "app": {
+    "windows": [{"label": "main", "title": "PrimeMod", "width": 760, "height": 720, "minWidth": 480, "minHeight": 420, "center": true, "backgroundColor": "#050505", "decorations": false, "shadow": true}]
+  }
+}

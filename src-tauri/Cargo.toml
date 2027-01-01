@@ -1,6 +1,6 @@
 [package]
 name = "primemod"
-version = "0.1.2"
+version = "0.2.0"
 description = "Instala e atualiza os mods do PrimeMod"
 edition = "2021"
 license = "GPL-3.0-only"
@@ -21,8 +21,14 @@ tauri = { version = "2", features = [] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "blocking"] }
+# O mesmo que o https acima já usa: confere a assinatura igual no Windows e no Mac.
+ring = "0.17"
+# Os pacotes que vêm pela rede (origem.rs). Já vinha com o Tauri.
+flate2 = "1"
+
+[target.'cfg(windows)'.dependencies]
 winreg = "0.55"
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security_Cryptography", "Win32_Storage_FileSystem", "Win32_System_Diagnostics_ToolHelp", "Win32_System_Registry", "Win32_System_Threading", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_System_Diagnostics_ToolHelp", "Win32_System_Registry", "Win32_System_Threading", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 
 [dev-dependencies]
 tempfile = "3"

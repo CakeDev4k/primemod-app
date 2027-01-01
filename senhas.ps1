@@ -11,7 +11,7 @@ param(
 $ErrorActionPreference = 'Stop'
 # Aqui e nao no param: o PowerShell 5 ainda nao sabe a pasta do script la em cima.
 if (!$Projeto) { $Projeto = Join-Path $PSScriptRoot '..\modspremiere' }
-if (!$Assinador) { $Assinador = Join-Path $PSScriptRoot '..\..\_shared\bin\ZXPSignCmd.exe' }
+if (!$Assinador) { $Assinador = Join-Path $PSScriptRoot '..\_shared\bin\ZXPSignCmd.exe' }
 
 function Stop-Aqui([string] $t) { Write-Host $t -ForegroundColor Yellow; exit 1 }
 function Read-Oculto([string] $t) {

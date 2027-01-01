@@ -1,13 +1,15 @@
 //! Trocar uma pasta inteira de uma vez, com volta. Só renomeia: em qualquer ponto que o PC desligue,
 //! `recuperar` sabe pelas pastas que sobraram se termina ou desfaz.
-use std::os::windows::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 
 pub struct Troca { pub atual: PathBuf, pub guardado: PathBuf, pub preparo: PathBuf, pub lixo: PathBuf, pub estragado: PathBuf }
 type Passo = (PathBuf, PathBuf);
 
 /// Pasta ligada a outra (junção ou atalho): é de quem desenvolve, e apagar por ela apagaria o código.
-pub fn e_link(p: &Path) -> bool { std::fs::symlink_metadata(p).map(|m| m.file_attributes() & 0x400 != 0).unwrap_or(false) }
+#[cfg(windows)]
+pub fn e_link(p: &Path) -> bool { use std::os::windows::fs::MetadataExt; std::fs::symlink_metadata(p).is_ok_and(|m| m.file_attributes() & 0x400 != 0) }
+#[cfg(unix)]
+pub fn e_link(p: &Path) -> bool { std::fs::symlink_metadata(p).is_ok_and(|m| m.file_type().is_symlink()) }
 
 fn mover(de: &Path, para: &Path) -> Result<(), String> {
     if let Some(p) = para.parent() { std::fs::create_dir_all(p).map_err(|e| format!("Não consegui criar a pasta: {e}"))?; }
@@ -18,7 +20,7 @@ fn mover(de: &Path, para: &Path) -> Result<(), String> {
         std::thread::sleep(std::time::Duration::from_millis(200));
         r = std::fs::rename(de, para);
     }
-    r.map_err(|e| format!("O Windows não deixou trocar os arquivos ({e}). Feche o Premiere e tente de novo"))
+    r.map_err(|e| if cfg!(target_os = "macos") { format!("O macOS não deixou trocar os arquivos ({e}). Feche o Premiere e tente de novo") } else { format!("O Windows não deixou trocar os arquivos ({e}). Feche o Premiere e tente de novo") })
 }
 pub fn apagar(p: &Path) -> Result<(), String> {
     if e_link(p) { return Err("Esta pasta está ligada a outra: não mexo nela".into()); }

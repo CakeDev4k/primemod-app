@@ -2,6 +2,7 @@
 use super::*;
 use crate::assinatura::teste::{par, Par};
 use std::cell::Cell;
+const ABERTO_DO_APP: &str = super::ABERTO;
 
 thread_local! {
     static ABERTO: Cell<bool> = const { Cell::new(false) };
@@ -14,32 +15,45 @@ const C: &str = "premiere-c"; // o que traz um efeito
 
 struct Mesa { d: tempfile::TempDir, k: Par, n: Nucleo }
 fn por(f: PathBuf, b: &[u8]) -> String { std::fs::create_dir_all(f.parent().unwrap()).unwrap(); std::fs::write(f, b).unwrap(); sha256(b) }
-fn mesa() -> Mesa {
+fn mesa() -> Mesa { mesa_de(false) }
+/// As duas mesas rodam em qualquer sistema: o que muda no Mac é o formato, não o disco.
+fn mesa_de(mac: bool) -> Mesa {
     ABERTO.with(|a| a.set(false)); RECUSA.with(|a| a.set(false)); PEDIDOS.with(|a| a.set(0));
     let (d, k) = (tempfile::tempdir().unwrap(), par());
     let p = |s: &str| d.path().join(s);
-    let n = Nucleo { cep: p("cep"), local: p("local"), remoto: p("remoto"), chave: k.1.clone(), origem: Origem::Pasta(p("pacote")), aberto: || ABERTO.with(|a| a.get()), premiere: Some([27, 0, 1]), efeitos: p("efeitos"),
-        elevar: |n, por, tirar| { PEDIDOS.with(|a| a.set(a.get() + 1)); if RECUSA.with(|a| a.get()) { Err(efeito::RECUSADO.into()) } else { efeito::fazer(&n.chave, &n.efeitos, por, tirar).map_err(efeito::motivo) } } };
+    let n = Nucleo { cep: p("cep"), local: p("local"), remoto: p("remoto"), chave: k.1.clone(), origens: vec![Origem::Pasta(p("pacote"))], aberto: || ABERTO.with(|a| a.get()), premieres: vec![[27, 0, 1]], efeitos: p("efeitos"), mac,
+        depurar: mac.then_some(|liga, nota| if liga { std::fs::write(nota, "{}").map_err(|e| e.to_string()) } else { let _ = std::fs::remove_file(nota); Ok(()) }),
+        elevar: |n, por, tirar| { PEDIDOS.with(|a| a.set(a.get() + 1)); if RECUSA.with(|a| a.get()) { Err(efeito::RECUSADO.into()) } else { efeito::fazer(&n.chave, &n.efeitos, por, tirar, n.mac).map_err(efeito::motivo) } } };
     Mesa { d, k, n }
 }
 impl Mesa {
     fn pacote(&self) -> PathBuf { self.d.path().join("pacote") }
-    fn publicar(&self, numero: u64, painel: &str, mods: &[(&str, &str)]) {
+    fn publicar(&self, numero: u64, painel: &str, mods: &[(&str, &str)]) { self.publicar_com(numero, painel, mods, true) }
+    fn publicar_com(&self, numero: u64, painel: &str, mods: &[(&str, &str)], assinado: bool) {
         let _ = std::fs::remove_dir_all(self.pacote());
         let mut arq = serde_json::Map::new();
         for (f, t) in [("CSXS/manifest.xml", format!("<x ExtensionBundleVersion=\"{painel}\">")), ("META-INF/signatures.xml", "s".into()), ("js/painel.js", format!("painel {painel}"))] {
+            if !assinado && f == ASSINATURA { continue; }
             arq.insert(f.into(), por(self.pacote().join("painel").join(f), t.as_bytes()).into());
         }
         let ms: Vec<_> = mods.iter().map(|(id, v)| {
             let p = self.pacote().join("mods").join(id);
+            if self.n.mac {
+                let ef = format!("Efeito{}", id.chars().last().unwrap().to_ascii_uppercase());
+                let mais: String = [("MacOS/", ef.as_str()), ("", "Info.plist")].iter().map(|(d, f)| { let a = format!("{ef}.plugin/Contents/{d}{f}"); format!("arquivo:{a}={}\n", por(p.join(&a), format!("{f} {v}").as_bytes())) }).collect();
+                let t = format!("primemod-mod 1\nid={id}\nversao={v}\nsistema=mac\n{mais}");
+                por(p.join("lacre.assinatura"), &self.k.assinar(t.as_bytes()));
+                return serde_json::json!({ "id": id, "nome": id, "resumo": "r", "autor": "a", "versao": v, "premiere": {}, "efeito": ef, "lacre": por(p.join("lacre.txt"), t.as_bytes()) });
+            }
             let ef = if *id == C { "EfeitoC" } else { "" };
             let mais = if ef.is_empty() { String::new() } else { format!("arquivo:{ef}.aex={}\n", por(p.join(format!("{ef}.aex")), format!("efeito {v}").as_bytes())) };
             let t = format!("primemod-mod 1\nid={id}\nversao={v}\nsha256={}\narquivo:mod.json={}\n{mais}", por(p.join("mod.dll"), format!("{id} {v}").as_bytes()), por(p.join("mod.json"), b"{}"));
             por(p.join("lacre.assinatura"), &self.k.assinar(t.as_bytes()));
             serde_json::json!({ "id": id, "nome": id, "resumo": "r", "autor": "a", "versao": v, "premiere": { "de": "27.0", "ate": "27.0" }, "efeito": ef, "lacre": por(p.join("lacre.txt"), t.as_bytes()) })
         }).collect();
-        let app = serde_json::json!({ "versao": "9.0.0", "arquivo": "PrimeMod-9.exe", "sha256": por(self.pacote().join("PrimeMod-9.exe"), b"app") });
-        self.assinar(serde_json::json!({ "tipo": "primemod-lista", "numero": numero, "painel": { "versao": painel, "arquivos": arq }, "mods": ms, "app": app }));
+        let (nome, tipo) = if self.n.mac { ("PrimeMod-9.dmg", "primemod-lista-mac") } else { ("PrimeMod-9.exe", "primemod-lista") };
+        let app = serde_json::json!({ "versao": "9.0.0", "arquivo": nome, "sha256": por(self.pacote().join(nome), b"app") });
+        self.assinar(serde_json::json!({ "tipo": tipo, "numero": numero, "painel": { "versao": painel, "arquivos": arq }, "mods": ms, "app": app }));
     }
     fn assinar(&self, l: serde_json::Value) {
         let t = serde_json::to_vec(&l).unwrap();
@@ -80,10 +94,13 @@ fn instala_atualiza_volta_e_remove() {
 
     m.n.remover(A).unwrap();
     assert_eq!((m.m(A).situacao, m.m(B).situacao, m.sobras().len()), ("ausente", "ok", 0));
-    por(m.d.path().join("local/de-outro.txt"), b"x");
+    // Os três primeiros são anotações nossas; os outros, da pessoa: um tema, e o que devolve o projeto ao que era.
+    for f in ["conferencia.json", "relatos.json", "selos-123.txt", "temas.json", "expressoes.json", "expressoes-antigas.txt", "de-outro.txt"] { por(m.d.path().join("local").join(f), b"x"); }
     m.n.remover_tudo().unwrap();
     assert_eq!(m.n.item(None).situacao, "ausente");
-    assert_eq!(arquivos(&m.d.path().join("local")), ["de-outro.txt"], "só sai o que é nosso");
+    assert_eq!(arquivos(&m.d.path().join("local")), ["de-outro.txt", "expressoes-antigas.txt", "expressoes.json", "temas.json"], "só sai o que é nosso");
+    m.n.esquecer_criados();
+    assert_eq!(arquivos(&m.d.path().join("local")), ["de-outro.txt", "expressoes-antigas.txt", "expressoes.json"]);
     assert!(!m.d.path().join("remoto").exists());
 }
 
@@ -179,8 +196,10 @@ fn instalacao_de_desenvolvimento_fica_intocada() {
     let codigo = m.d.path().join("codigo");
     por(codigo.join("CSXS/manifest.xml"), b"<x ExtensionBundleVersion=\"0.3.0\">");
     std::fs::create_dir_all(&m.n.cep).unwrap();
-    let s = std::process::Command::new("cmd").args(["/c", "mklink", "/J"]).arg(m.n.cep.join(PAINEL)).arg(&codigo).output().unwrap();
-    assert!(s.status.success());
+    #[cfg(windows)]
+    assert!(std::process::Command::new("cmd").args(["/c", "mklink", "/J"]).arg(m.n.cep.join(PAINEL)).arg(&codigo).output().unwrap().status.success());
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(&codigo, m.n.cep.join(PAINEL)).unwrap();
     assert_eq!((m.ve().painel, m.ve().painel_novo), (i("0.3.0", "desenvolvimento", ""), String::new()));
     assert!(m.n.instalar(&[], true, &|_, _| {}).is_err() && m.n.voltar(None).is_err() && m.n.remover_tudo().is_err());
     m.poe(&[A]).unwrap();
@@ -195,7 +214,7 @@ fn dois_apps_versoes_e_app_novo() {
     assert!(m.poe(&[A]).unwrap_err().contains("outra janela"));
     drop(t); m.poe(&[A]).unwrap();
     let f = |de: Option<&str>, ate: Option<&str>, firme| m.n.serve(&lista::Faixa { de: de.map(Into::into), ate: ate.map(Into::into), firme });
-    assert_eq!([f(Some("27.0"), Some("27.0"), false), f(Some("27.1"), None, false), f(None, Some("26.5"), true), f(None, None, false)], ["", "testar", "nao", ""]);
+    assert_eq!([f(Some("27.0"), Some("27.0"), false), f(Some("27.1"), None, false), f(None, Some("26.5"), true), f(None, None, false)].map(|x| x.0), ["", "testar", "nao", ""]);
     assert_eq!(std::fs::read(m.n.app_novo().unwrap()).unwrap(), b"app");
     std::fs::write(m.pacote().join("PrimeMod-9.exe"), b"outro").unwrap();
     assert!(m.n.app_novo().is_err());
@@ -263,27 +282,234 @@ fn quem_copia_como_administrador_confere_de_novo() {
     let m = mesa();
     m.publicar(1, "1.0.0", &[(C, "1.0.0"), (A, "1.0.0")]);
     let (d, base) = (m.pacote().join("mods").join(C), &m.n.efeitos);
-    let faz = |p: &Path, t: &[&str]| efeito::fazer(&m.k.1, base, &[p.to_path_buf()], &t.iter().map(|s| s.to_string()).collect::<Vec<_>>());
+    let faz = |p: &Path, t: &[&str]| efeito::fazer(&m.k.1, base, &[p.to_path_buf()], &t.iter().map(|s| s.to_string()).collect::<Vec<_>>(), false);
     std::fs::write(d.join("EfeitoC.aex"), b"virus").unwrap();
     assert!(faz(&d, &[]).is_err());
     std::fs::write(d.join("EfeitoC.aex"), b"efeito 1.0.0").unwrap();
     for t in ["..", "../fora", "a\\b", ""] { assert!(faz(&d, &[t]).is_err(), "{t}"); }
-    assert!(efeito::fazer(&par().1, base, &[d.clone()], &[]).is_err(), "chave de outra pessoa");
+    assert!(efeito::fazer(&par().1, base, &[d.clone()], &[], false).is_err(), "chave de outra pessoa");
     let outra = m.d.path().join("premiere-z"); std::fs::rename(&d, &outra).unwrap();
     assert!(faz(&outra, &[]).is_err(), "lacre de outro mod");
     assert!(!base.exists(), "nada foi gravado");
     std::fs::rename(&outra, &d).unwrap();
     faz(&d, &[]).unwrap();
-    // Outro programa com o efeito carregado: não troca, não apaga e não deixa sobra.
-    use std::os::windows::fs::OpenOptionsExt;
-    let preso = std::fs::OpenOptions::new().read(true).share_mode(1).open(base.join("EfeitoC/EfeitoC.aex")).unwrap();
-    assert!(efeito::motivo(faz(&d, &[]).unwrap_err()).contains("em uso"));
-    assert!(efeito::motivo(efeito::fazer(&m.k.1, base, &[], &["EfeitoC".into()]).unwrap_err()).contains("em uso"));
-    drop(preso);
+    // Outro programa com o efeito carregado: não troca, não apaga e não deixa sobra. No Mac um arquivo aberto não prende ninguém.
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        let preso = std::fs::OpenOptions::new().read(true).share_mode(1).open(base.join("EfeitoC/EfeitoC.aex")).unwrap();
+        assert!(efeito::motivo(faz(&d, &[]).unwrap_err()).contains("em uso"));
+        assert!(efeito::motivo(efeito::fazer(&m.k.1, base, &[], &["EfeitoC".into()], false).unwrap_err()).contains("em uso"));
+        drop(preso);
+    }
     assert_eq!((m.efeito().as_str(), arquivos(base)), ("efeito 1.0.0", vec!["EfeitoC/EfeitoC.aex".to_string()]));
     let a = |v: &[&str]| efeito::pedido("", &v.iter().map(Into::into).collect::<Vec<_>>());
     assert_eq!((a(&[]), a(&["--de", "x"])), (None, None), "abrir o app normal não cai aqui");
     assert!(a(&["--efeito", "--outro", "x"]).unwrap() != 0 && a(&["--efeito", "--por"]).unwrap() != 0);
+}
+
+/// Um PC com vários Premieres: o mod vale se serve em algum, e a tela diz em quais não.
+#[test]
+fn varios_premieres_no_mesmo_pc() {
+    let mut m = mesa();
+    let f = |n: &Nucleo, de: Option<&str>, ate: Option<&str>, firme| n.serve(&lista::Faixa { de: de.map(Into::into), ate: ate.map(Into::into), firme });
+    m.n.premieres = vec![[14, 9, 0], [24, 0, 0], [27, 0, 1]];
+    assert_eq!(f(&m.n, Some("14.9"), Some("27.0"), false), ("", "".into()));
+    assert_eq!(f(&m.n, Some("24.0"), None, true), ("parte-nao", "14.9".into()));
+    assert_eq!(f(&m.n, Some("26.0"), Some("26.9"), false), ("testar", "14.9, 24.0, 27.0".into()));
+    // Só o 2020: o Parenting e os mods do 24 em diante ficam de fora, e nada quebra.
+    m.n.premieres = vec![[14, 9, 0]];
+    assert_eq!((f(&m.n, Some("14.9"), None, false).0, f(&m.n, Some("24.0"), None, true)), ("", ("nao", "14.9".into())));
+    // Nenhum achado: não dá para dizer, e não impede.
+    m.n.premieres = vec![];
+    assert_eq!(f(&m.n, Some("24.0"), None, true), ("", "".into()));
+    m.publicar(1, "1.0.0", &[(A, "1.0.0")]); let e = m.ve();
+    assert_eq!((e.premiere.as_str(), e.premieres.len(), e.sistema), ("", 0, "windows"));
+    m.poe(&[A]).unwrap();
+}
+
+/// O instalador traz os mods dentro dele. A internet, quando tem coisa mais nova, ganha; e se ela cai no meio, nada muda.
+#[test]
+fn pacote_de_dentro_do_instalador() {
+    let mut m = mesa();
+    m.publicar(1, "1.0.0", &[(A, "1.0.0"), (C, "1.0.0")]);
+    let dentro = m.d.path().join("dentro"); std::fs::rename(m.pacote(), &dentro).unwrap();
+    m.n.origens = vec![Origem::Embutida(dentro)];
+    assert_eq!(m.ve().recado, ""); m.poe(&[A]).unwrap();
+    // Com endereço e sem internet: os de dentro servem, e a tela diz por que não procurou.
+    m.n.origens.push(Origem::Pasta(m.pacote()));
+    let e = m.ve(); assert!(!e.recado.is_empty() && e.mods.len() == 2); m.poe(&[C]).unwrap();
+    m.publicar(2, "1.1.0", &[(A, "1.1.0"), (C, "1.0.0")]);
+    let e = m.ve();
+    assert_eq!((e.recado.as_str(), e.painel_novo.as_str(), e.mods[0].nova.as_str()), ("", "1.1.0", "1.1.0"), "a de dentro ficou velha, e isso não é erro");
+    m.n.instalar(&[A.into(), C.into()], true, &|_, _| {}).unwrap();
+    assert_eq!((m.n.item(None), m.m(A)), (i("1.1.0", "ok", "1.0.0"), i("1.1.0", "ok", "1.0.0")));
+    m.publicar(3, "1.2.0", &[(A, "1.2.0")]); m.ve(); std::fs::remove_dir_all(m.pacote()).unwrap();
+    assert!(m.n.instalar(&[A.into()], true, &|_, _| {}).is_err());
+    assert_eq!((m.n.item(None).versao, m.m(A).versao, m.sobras().len()), ("1.1.0".into(), "1.1.0".into(), 0));
+}
+
+/// O Mac: painel que pode não ter assinatura, e efeitos em pasta (.plugin) no lugar dos mods.
+#[test]
+fn no_mac_entram_o_painel_e_os_efeitos() {
+    let m = mesa_de(true);
+    let modo = || m.d.path().join("local/app").join(MODO).exists();
+    let plugin = m.n.efeitos.join("EfeitoC/EfeitoC.plugin/Contents");
+    let dentro = |v: &str| std::fs::read_to_string(plugin.join("MacOS/EfeitoC")).is_ok_and(|t| t == format!("EfeitoC {v}"));
+    m.publicar_com(1, "1.0.0", &[(C, "1.0.0")], false);
+    let e = m.ve(); assert_eq!((e.recado.as_str(), e.sistema, e.mods[0].efeito.as_str()), ("", "mac", "EfeitoC"));
+    m.poe(&[C]).unwrap();
+    assert!(modo() && dentro("1.0.0")); assert_eq!((m.n.item(None), m.m(C)), (i("1.0.0", "ok", ""), i("1.0.0", "ok", "")));
+    // O Finder mexe nas pastas; isso não é estrago. Um arquivo a mais dentro do efeito quebra a assinatura dele.
+    for d in [m.n.cep.join(PAINEL), plugin.clone(), m.d.path().join("local/instalados").join(C)] { por(d.join(".DS_Store"), b"x"); }
+    assert_eq!((m.n.item(None).situacao, m.m(C).situacao), ("ok", "ok"));
+    por(plugin.join("a-mais"), b"x"); assert_eq!(m.m(C).situacao, "estragado");
+    m.poe(&[C]).unwrap(); assert_eq!((m.m(C), plugin.join("a-mais").exists()), (i("1.0.0", "ok", ""), false));
+    // Painel com assinatura não precisa do modo: ele volta a ser o da pessoa.
+    m.publicar(2, "1.1.0", &[(C, "1.1.0")]); m.ve(); m.n.instalar(&[C.into()], true, &|_, _| {}).unwrap();
+    assert!(!modo() && dentro("1.1.0"));
+    m.n.voltar(None).unwrap(); assert!(modo(), "a versão que voltou não tem assinatura");
+    m.n.voltar(Some(C)).unwrap(); assert!(dentro("1.0.0"));
+    // Queda no meio da troca da pasta do efeito: o de antes está ao lado, e consertar resolve.
+    std::fs::rename(m.n.efeitos.join("EfeitoC/EfeitoC.plugin"), m.n.efeitos.join("EfeitoC/velho")).unwrap(); por(m.n.efeitos.join("EfeitoC/novo/x"), b"x");
+    assert_eq!(m.m(C).situacao, "estragado"); m.poe(&[C]).unwrap();
+    assert_eq!((dentro("1.1.0"), std::fs::read_dir(m.n.efeitos.join("EfeitoC")).unwrap().count()), (true, 1));
+    #[cfg(unix)]
+    { use std::os::unix::fs::PermissionsExt; let p = |f: &str| std::fs::metadata(plugin.join(f)).unwrap().permissions().mode() & 0o777; assert_eq!((p("MacOS/EfeitoC"), p("Info.plist"), p("MacOS")), (0o755, 0o644, 0o755)); }
+    assert!(m.n.app_novo().unwrap().ends_with("PrimeMod-instalador.dmg"));
+    m.n.remover_tudo().unwrap();
+    assert!(!modo() && !m.n.efeitos.exists() && !m.n.cep.join(PAINEL).exists());
+
+    // Um sistema não aceita o que é do outro, nem um caminho que saia do efeito.
+    let w = mesa(); w.publicar(1, "1.0.0", &[(C, "1.0.0")]); let l = w.pacote().join("mods").join(C);
+    let (t, s) = (std::fs::read(l.join("lacre.txt")).unwrap(), std::fs::read(l.join("lacre.assinatura")).unwrap());
+    assert!(lista::ler_lacre(&w.k.1, C, &t, &s, false).is_some() && lista::ler_lacre(&w.k.1, C, &t, &s, true).is_none());
+    assert!(lista::ler(&w.k.1, &std::fs::read(w.pacote().join("lista.json")).unwrap(), &std::fs::read(w.pacote().join("lista.assinatura")).unwrap(), 0, true).is_err());
+    let h = "0".repeat(64); let certo = format!("arquivo:E.plugin/Contents/MacOS/E={h}\narquivo:E.plugin/Contents/Info.plist={h}\n");
+    for (mais, serve) in [("", true), ("arquivo:E.plugin/x=", false), ("arquivo:solto=", false), ("arquivo:E.plugin/Contents/../../x=", false), ("arquivo:../E.plugin/Contents/x=", false), ("arquivo:..plugin/Contents/x=", false), ("arquivo:F.plugin/Contents/Info.plist=", false)] {
+        let t = format!("primemod-mod 1\nid=e\nversao=1\nsistema=mac\n{certo}{}", if mais.is_empty() { String::new() } else { format!("{mais}{h}\n") });
+        assert_eq!(lista::ler_lacre(&m.k.1, "e", t.as_bytes(), &m.k.assinar(t.as_bytes()), true).is_some(), serve, "{mais}");
+    }
+}
+
+// ---------------------------------------------------------------- sozinho, e pela rede
+
+/// O que o juntar.mjs faz, para os pacotes de mentira daqui. O formato de verdade é provado em `pacote_do_projeto`.
+fn na_rede(m: &Mesa) -> PathBuf {
+    use std::io::Write;
+    let d = m.d.path().join("versoes");
+    let _ = std::fs::remove_dir_all(&d);
+    let mut pastas = vec![("painel".to_string(), m.pacote().join("painel"))];
+    pastas.extend(std::fs::read_dir(m.pacote().join("mods")).into_iter().flatten().flatten().map(|f| (f.file_name().to_string_lossy().into_owned(), f.path())));
+    for (nome, p) in pastas {
+        let (mut c, mut b) = ("primemod-pacote 1".to_string(), vec![]);
+        for a in arquivos(&p) { let x = std::fs::read(p.join(&a)).unwrap(); c += &format!("\n{} {a}", x.len()); b.extend(x); }
+        let mut g = flate2::write::GzEncoder::new(vec![], flate2::Compression::fast());
+        g.write_all((c + "\n\n").as_bytes()).unwrap(); g.write_all(&b).unwrap();
+        por(d.join(nome + ".pacote"), &g.finish().unwrap());
+    }
+    for f in ["lista.json", "lista.assinatura", "PrimeMod-9.exe"] { por(d.join(f), &std::fs::read(m.pacote().join(f)).unwrap()); }
+    d
+}
+fn mudou(id: &str, de: &str, para: &str) -> Mudou { Mudou { id: id.into(), de: de.into(), para: para.into() } }
+
+#[test]
+fn baixa_do_endereco_so_o_que_mudou() {
+    let mut m = mesa();
+    m.publicar(1, "1.0.0", &[(A, "1.0.0"), (B, "1.0.0")]);
+    // Como sai do instalador: um pacote dentro, e um endereço que ainda não tem nada.
+    let dentro = m.d.path().join("dentro"); std::fs::rename(m.pacote(), &dentro).unwrap();
+    let (rede, n) = crate::origem::testes::servir(m.d.path().join("versoes"));
+    m.n.origens = vec![Origem::Embutida(dentro), rede];
+    let e = m.ve();
+    assert_eq!((e.recado.as_str(), e.mods.len()), ("", 2), "endereço vazio não assusta quem acabou de instalar");
+    m.poe(&[A, B]).unwrap();
+    let antes = n.load(Ordering::SeqCst);
+    m.publicar(2, "1.0.0", &[(A, "1.0.0"), (B, "1.1.0"), (C, "1.0.0")]);
+    na_rede(&m);
+    let e = m.ve();
+    assert_eq!(e.mods.iter().map(|x| x.nova.as_str()).collect::<Vec<_>>(), ["", "1.1.0", "1.0.0"]);
+    m.n.atualizar().unwrap();
+    assert_eq!((m.m(A), m.m(B), m.m(C).situacao), (i("1.0.0", "ok", ""), i("1.1.0", "ok", "1.0.0"), "ausente"), "mod novo não entra sozinho");
+    assert_eq!(n.load(Ordering::SeqCst) - antes, 3, "a lista, a assinatura e um mod");
+    assert_eq!(m.n.nota(), Atualizado { mods: vec![mudou(B, "1.0.0", "1.1.0")], app: "9.0.0".into(), ..Default::default() });
+    // A pessoa ainda não viu, e sai outra versão: conta desde a que ela conhecia.
+    m.publicar(3, "1.1.0", &[(A, "1.0.0"), (B, "1.2.0")]);
+    na_rede(&m); m.ve(); m.n.atualizar().unwrap();
+    assert_eq!((m.n.nota().mods, m.n.nota().painel.as_str()), (vec![mudou(B, "1.0.0", "1.2.0")], "1.1.0"));
+    assert!(!m.n.tem_atraso() && m.sobras().is_empty());
+}
+
+#[test]
+fn sozinho_nao_pede_permissao_nem_mexe_com_o_premiere_aberto() {
+    let mut m = mesa();
+    m.publicar(1, "1.0.0", &[(A, "1.0.0"), (C, "1.0.0")]);
+    m.ve(); m.poe(&[A, C]).unwrap();
+    m.publicar(2, "1.0.0", &[(A, "1.1.0"), (C, "1.1.0")]);
+    m.ve();
+    ABERTO.with(|a| a.set(true));
+    assert_eq!(m.n.atualizar().unwrap_err(), ABERTO_DO_APP);
+    assert_eq!(m.m(A).versao, "1.0.0");
+    ABERTO.with(|a| a.set(false));
+    m.n.elevar = |_, _, _| Err(efeito::RECUSADO.into());
+    m.n.atualizar().unwrap();
+    assert_eq!((m.m(A).versao.as_str(), m.m(C).versao.as_str(), m.efeito().as_str()), ("1.1.0", "1.0.0", "efeito 1.0.0"), "o que pede administrador espera a pessoa");
+    assert_eq!(m.n.nota().faltam, [mudou(C, "1.0.0", "1.1.0")]);
+    assert!(!m.n.tem_atraso(), "não baixa o mesmo efeito todo dia à toa");
+    m.publicar(3, "1.0.0", &[(A, "1.1.0"), (C, "1.2.0")]);
+    m.ve();
+    assert!(m.n.tem_atraso(), "outra versão vale outra tentativa");
+}
+
+#[test]
+fn sozinho_deixa_quieto_o_que_nao_esta_inteiro() {
+    let m = mesa();
+    m.publicar(1, "1.0.0", &[(A, "1.0.0"), (B, "1.0.0")]);
+    m.ve();
+    assert!(!m.n.tem_atraso(), "nada instalado");
+    m.poe(&[A, B]).unwrap();
+    por(m.n.local.join("instalados").join(A).join("mod.dll"), b"mexido");
+    m.publicar(2, "1.0.0", &[(A, "1.1.0")]);
+    m.ve();
+    assert!(!m.n.tem_atraso(), "estragado e retirado ficam para a janela");
+    // Uma lista velha, mesmo assinada, não faz voltar atrás.
+    m.publicar(1, "0.9.0", &[(B, "0.9.0")]);
+    assert!(m.ve().recado.contains("mais antiga") && !m.n.tem_atraso());
+}
+
+#[test]
+fn espera_o_premiere_fechar_e_troca() {
+    thread_local! { static VOLTAS: Cell<usize> = const { Cell::new(0) }; }
+    let passo = std::time::Duration::from_millis(1);
+    let mut m = mesa();
+    m.publicar(1, "1.0.0", &[(A, "1.0.0"), (C, "1.0.0")]);
+    m.ve(); m.poe(&[A, C]).unwrap();
+    let pediu = PEDIDOS.with(|p| p.get());
+    m.publicar(2, "1.1.0", &[(A, "1.1.0"), (C, "1.1.0")]);
+    // Aberto por umas voltas, fecha, e logo abre de novo bem na hora da troca: nada muda com ele aberto, e a próxima vez que fecha vale.
+    m.n.aberto = || VOLTAS.with(|v| { v.set(v.get() + 1); matches!(v.get(), 1..=6 | 9..=14) });
+    assert_eq!(m.n.sozinho(passo), 0);
+    assert!(VOLTAS.with(|v| v.get()) > 14);
+    m.n.aberto = || false;
+    assert_eq!((m.m(A).versao.as_str(), m.m(C).versao.as_str(), m.n.item(None).versao.as_str()), ("1.1.0", "1.0.0", "1.1.0"));
+    assert_eq!(PEDIDOS.with(|p| p.get()), pediu, "nunca chega a perguntar");
+    assert!(m.n.nota().faltam.len() == 1 && m.sobras().is_empty());
+    // Sem internet, sem lista ou com outro já esperando: sai quieto.
+    std::fs::remove_dir_all(m.pacote()).unwrap();
+    assert_eq!(m.n.sozinho(passo), 1);
+    let _v = m.n.vez();
+    assert_eq!(m.n.sozinho(passo), 0);
+}
+
+#[test]
+fn a_vez_de_esperar_e_de_um_so() {
+    let m = mesa();
+    let v = m.n.vez();
+    assert!(v.is_some() && m.n.vez().is_none());
+    m.publicar(1, "1.0.0", &[(A, "1.0.0")]); m.ve();
+    m.poe(&[A]).unwrap(); // esperar não tranca a janela do app
+    drop(v);
+    assert!(m.n.vez().is_some());
 }
 
 /// O pacote de verdade, feito por modspremiere/empacotar.mjs. Roda pelo testar.ps1.
@@ -293,7 +519,7 @@ fn pacote_do_projeto() {
     let r = PathBuf::from(std::env::var("PRIMEMOD_ENSAIO").unwrap());
     let mut m = mesa();
     m.n.chave = std::fs::read_to_string(r.join("chave.txt")).unwrap().trim().into();
-    m.n.origem = Origem::Pasta(r.join("pacote"));
+    m.n.origens = vec![Origem::Pasta(r.join("pacote"))];
     let e = m.ve();
     let pastas = std::fs::read_dir(r.join("pacote/mods")).unwrap().count();
     assert_eq!((e.recado.as_str(), e.mods.len()), ("", pastas));
@@ -301,8 +527,16 @@ fn pacote_do_projeto() {
     m.n.instalar(&ids, true, &|_, _| {}).unwrap();
     let e = m.ve();
     assert!(e.painel.situacao == "ok" && e.painel_novo.is_empty() && e.mods.iter().all(|x| x.item.situacao == "ok" && x.nova.is_empty()));
-    for x in e.mods.iter().filter(|x| !x.efeito.is_empty()) { assert!(efeito::posto(&m.n.efeitos, &x.efeito), "{}", x.id); }
+    for x in e.mods.iter().filter(|x| !x.efeito.is_empty()) { assert!(efeito::posto(&m.n.efeitos, &x.efeito, false), "{}", x.id); }
     assert!(e.mods.iter().any(|x| x.id == "premiere-puppet" && x.efeito == "PuppetPrime"));
     m.n.remover_tudo().unwrap();
     assert!(!m.n.efeitos.exists());
+    // O mesmo, como fica na página de versões (juntar.mjs): menos pedidos do que arquivos, e nada a menos.
+    let (rede, n) = crate::origem::testes::servir(r.join("versoes"));
+    m.n.origens = vec![rede];
+    assert_eq!(m.ve().recado, "");
+    m.n.instalar(&ids, true, &|_, _| {}).unwrap();
+    let e = m.ve();
+    assert!(e.painel.situacao == "ok" && e.mods.iter().all(|x| x.item.situacao == "ok" && x.nova.is_empty()));
+    assert_eq!(n.load(Ordering::SeqCst), 2 + 1 + pastas + 2, "lista e assinatura, painel, um por mod, e a lista de novo");
 }

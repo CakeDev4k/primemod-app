@@ -1,6 +1,6 @@
 {
   "identifier": "default",
-  "description": "A janela não acessa disco nem rede: só chama os comandos do app.",
+  "description": "A janela não acessa disco nem rede: só chama os comandos do app. As de janela existem porque, no Windows, a barra de título é desenhada pela própria tela.",
   "windows": ["main"],
-  "permissions": ["core:event:default"]
+  "permissions": ["core:event:default", "core:window:allow-start-dragging", "core:window:allow-internal-toggle-maximize", "core:window:allow-minimize", "core:window:allow-toggle-maximize", "core:window:allow-is-maximized", "core:window:allow-close"]
 }

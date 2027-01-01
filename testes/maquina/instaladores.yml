@@ -1,0 +1,162 @@
+# Monta os instaladores de Windows e de Mac e os usa em máquinas que somem no fim. Não publica nada: os arquivos ficam como
+# anexo da execução. A chave que assina os pacotes daqui nasce e morre na própria máquina; a de verdade nunca passa pelo GitHub.
+#
+# O ramo precisa ter, lado a lado: modspremiere/, primemod-app/ e mac-entrada/ (o que o montar-mac.ps1 faz, mais os .plugin).
+# Com pacote-mac/ (o que o assinar.ps1 deixa em saida/), o .dmg sai com o pacote assinado pelo dono no lugar do de teste.
+# Na mensagem do commit, [so-mac] ou [so-windows] roda só um dos dois: minuto de Mac custa dez vezes o de Linux.
+name: Instaladores
+on:
+  push:
+    branches: [ci/instaladores]
+permissions:
+  contents: read
+env:
+  TAURI: 2.12.4
+
+jobs:
+  windows:
+    name: Montar para Windows
+    if: ${{ !contains(github.event.head_commit.message, '[so-mac]') }}
+    runs-on: windows-2025
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            alvo
+          key: win-${{ hashFiles('primemod-app/src-tauri/Cargo.lock', 'modspremiere/nativo/Cargo.lock') }}
+      # O mesmo compilador do testar.yml dos mods.
+      - name: Compilador dos mods
+        env:
+          URL: https://github.com/mstorsjo/llvm-mingw/releases/download/20250709/llvm-mingw-20250709-ucrt-x86_64.zip
+          SHA256: 82babcd6aae4dc3606e8e0471d816989c384b4bf86a139f184a8b4a1b2c2758d
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $zip = "$env:RUNNER_TEMP\compilador.zip"; curl.exe -fsSL --retry 3 -o $zip $env:URL; if ($LASTEXITCODE) { exit 1 }
+          if ((Get-FileHash $zip).Hash -ne $env:SHA256) { Write-Host 'O compilador baixado não é o esperado'; exit 1 }
+          $onde = "$env:RUNNER_TEMP\compilador"; New-Item -ItemType Directory $onde | Out-Null
+          & "$env:SystemRoot\System32\tar.exe" -xf $zip -C $onde; if ($LASTEXITCODE) { exit 1 }
+          New-Item -ItemType Directory -Force 'C:\Program Files\Windhawk' | Out-Null
+          Move-Item (Get-ChildItem $onde -Directory | Select-Object -First 1).FullName 'C:\Program Files\Windhawk\Compiler'
+      - name: Mods
+        working-directory: modspremiere
+        run: |
+          cargo fetch --locked --manifest-path nativo/Cargo.toml; if ($LASTEXITCODE) { exit 1 }
+          ./build.ps1; exit $LASTEXITCODE
+      - name: Instalador
+        run: |
+          $ErrorActionPreference = 'Stop'
+          npm install --silent --prefix "$env:RUNNER_TEMP\tauri" "@tauri-apps/cli@$env:TAURI"; if ($LASTEXITCODE) { exit 1 }
+          $k = "$env:RUNNER_TEMP\teste.pem"
+          ./primemod-app/montar-teste.ps1 -Saida saida -Projeto modspremiere -Tauri "$env:RUNNER_TEMP\tauri\node_modules\@tauri-apps\cli\tauri.js" -Alvo "$PWD\alvo" -Chave $k -SemZxp
+          node primemod-app/ensaio.mjs "$env:RUNNER_TEMP\dois" modspremiere --chave $k --app (Get-ChildItem saida\*.exe).FullName; if ($LASTEXITCODE) { exit 1 }
+          Copy-Item -Recurse "$env:RUNNER_TEMP\dois\pacote-com-app" saida\pacote-com-app
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: saida
+          retention-days: 7
+
+  provar-windows:
+    name: Usar no ${{ matrix.so }}
+    needs: windows
+    strategy:
+      fail-fast: false
+      matrix:
+        # O 2022 é o que há de mais perto do Windows 10: mesma geração, sem as novidades do 11.
+        so: [windows-2022, windows-2025]
+    runs-on: ${{ matrix.so }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows
+          path: saida
+      # O PowerShell que vem em todo Windows, e não o novo.
+      - name: Instalar, usar e remover
+        shell: powershell
+        run: |
+          primemod-app\testes\maquina\windows.ps1 -Instalador (Get-ChildItem saida\*.exe).FullName -Pacote "$PWD\saida\pacote" -Resultado "$PWD\resultado"
+          exit $LASTEXITCODE
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: resultado-${{ matrix.so }}
+          path: resultado
+          retention-days: 30
+
+  mac:
+    name: Montar e usar no Mac
+    if: ${{ !contains(github.event.head_commit.message, '[so-windows]') }}
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: Rust com os dois alvos do Mac
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            primemod-app/src-tauri/target
+          key: mac-${{ hashFiles('primemod-app/src-tauri/Cargo.lock') }}
+      - name: Pacote do Mac, com uma chave de teste
+        run: |
+          # O pacote do dono, já assinado por ele, vem pronto: a chave pública dele é a que está no projeto.
+          if [ -f pacote-mac/lista.assinatura ]; then mkdir -p "$RUNNER_TEMP/um"; cp -R pacote-mac "$RUNNER_TEMP/um/"
+          else
+          [ -d mac-entrada/com.threshold.modspremiere ] || { echo 'Falta mac-entrada: rode montar-mac.ps1'; exit 1; }
+          bash primemod-app/testes/maquina/plugins-falsos.sh mac-entrada/efeitos
+          node primemod-app/ensaio.mjs "$RUNNER_TEMP/um" modspremiere --so-mac --mac mac-entrada --chave "$RUNNER_TEMP/teste.pem"
+          cp "$RUNNER_TEMP/um/chave.txt" primemod-app/chave-publica.txt
+          fi
+          node -e 'require("fs").writeFileSync(process.argv[1], JSON.stringify({ bundle: { resources: { [process.argv[2] + "/"]: "pacote/" } } }))' "$RUNNER_TEMP/embute.json" "$RUNNER_TEMP/um/pacote-mac"
+      - name: Testes do app
+        working-directory: primemod-app
+        run: cargo test --locked --manifest-path src-tauri/Cargo.toml
+      - name: .dmg
+        working-directory: primemod-app
+        run: |
+          npm install --silent --prefix "$RUNNER_TEMP/tauri" "@tauri-apps/cli@$TAURI"
+          node "$RUNNER_TEMP/tauri/node_modules/@tauri-apps/cli/tauri.js" build --target universal-apple-darwin --config "$RUNNER_TEMP/embute.json"
+          mkdir -p ../saida; cp src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg ../saida/
+          cp ../saida/*.dmg "$RUNNER_TEMP/PrimeMod_9.9.9_universal.dmg"; cd ..
+          [ -f pacote-mac/lista.assinatura ] || node primemod-app/ensaio.mjs "$RUNNER_TEMP/dois" modspremiere --so-mac --mac mac-entrada --chave "$RUNNER_TEMP/teste.pem" --app "$RUNNER_TEMP/PrimeMod_9.9.9_universal.dmg"
+          shasum -a 256 saida/*.dmg
+      # Antes de usar: se algo falhar daqui em diante, o .dmg já está guardado.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac
+          path: saida
+          retention-days: 30
+      - name: Instalar, usar e remover
+        run: bash primemod-app/testes/maquina/mac.sh saida/*.dmg "$RUNNER_TEMP/um/pacote-mac" "$RUNNER_TEMP/dois/pacote-mac-com-app" "$PWD/resultado"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: resultado-mac
+          path: resultado
+          retention-days: 30

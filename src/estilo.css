@@ -11,9 +11,21 @@ button:disabled { opacity: .4; cursor: default; }
 :focus-visible { outline: 2px solid var(--accent-hover); outline-offset: 1px; }
 ::-webkit-scrollbar { width: 8px; }
 ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, .16); border-radius: 8px; }
-header { display: flex; align-items: center; flex: none; gap: 10px; padding: 14px 20px 12px; }
-h1 { flex: 1; font-size: 18px; font-weight: 600; }
-#premiere { padding: 3px 10px; border: 1px solid var(--line); border-radius: 12px; font-size: 12px; color: var(--muted); }
+/* A barra da janela: abas, o que vale para o app inteiro e, no Windows, os botões da janela. No Mac a barra do sistema fica em cima. */
+#topo { display: flex; align-items: center; flex: none; gap: 4px; min-height: 47px; padding: 0 14px 0 16px; margin-bottom: 14px; border-bottom: 1px solid var(--line); }
+#logo { width: 20px; height: 20px; margin-right: 12px; border-radius: 5px; }
+#topo:has(#janela:not([hidden])) { padding-right: 0; }
+#janela { display: flex; align-self: stretch; margin-left: 6px; }
+#janela button { display: grid; place-items: center; width: 44px; color: var(--soft); }
+#janela button:hover { background: rgba(255, 255, 255, .09); color: var(--text); }
+#janela #jan-fechar:hover { background: #c42b1c; color: #fff; }
+#janela button:focus-visible { outline-offset: -3px; }
+#janela svg { width: 10px; height: 10px; fill: none; stroke: currentColor; overflow: visible; }
+#premiere { margin-right: 8px; font-size: 12px; color: var(--muted); white-space: nowrap; }
+.so-icone { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 8px; color: var(--soft); }
+.so-icone:hover:not(:disabled) { background: rgba(255, 255, 255, .08); color: var(--text); }
+.bandeira { display: block; flex: none; width: 24px; height: 16px; border-radius: 3px; box-shadow: 0 0 0 1px rgba(255, 255, 255, .16); overflow: hidden; }
+@keyframes gira { to { transform: rotate(360deg); } }
 #premiere:empty { display: none; }
 main { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 20px 20px; }
 .cresce { flex: 1; min-width: 0; }
@@ -27,6 +39,9 @@ small { display: block; font-size: 12px; color: var(--muted); }
 .destaque, .aviso { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; padding: 14px; border-radius: 10px; }
 .destaque { border: 1px solid var(--line-strong); background: var(--raised); }
 .destaque b { display: block; font-size: 15px; }
+.dispensa { flex: none; display: grid; place-items: center; width: 30px; height: 30px; margin: 0 -4px 0 -4px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--muted, #9a9a9a); }
+.dispensa:hover { background: rgba(255, 255, 255, .08); color: #fff; }
+.dispensa svg { width: 16px; height: 16px; }
 .aviso { padding: 9px 12px; background: #241a08; color: var(--warn); }
 .secao + .secao { margin-top: 20px; }
 h2 { display: flex; align-items: center; gap: 7px; padding: 0 2px 8px; font-size: 13px; font-weight: 600; color: var(--soft); }
@@ -36,9 +51,9 @@ h2 .svg { width: 15px; height: 15px; color: var(--muted); }
 .item + .item { border-top: 1px solid var(--line); }
 .item > * + * { margin-left: 10px; }
 .item b { display: block; }
-.item .alerta { color: var(--warn); }
-.quadro { display: grid; place-items: center; flex: none; width: 38px; height: 38px; border-radius: 9px; background: var(--raised); color: var(--muted); }
-.quadro.posto { background: #2b1113; color: #ff8a8a; }
+.ideias { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
+.ideias span { padding: 2px 8px; border-radius: 6px; background: var(--raised); color: var(--soft); font-size: 12px; }
+.perfil { flex: none; width: 40px; height: 40px; border-radius: 50%; background: var(--raised); object-fit: cover; }
 .versao { flex: none; font-size: 12px; color: var(--muted); }
 .mais { position: relative; flex: none; }
 .mais > button { width: 32px; height: 32px; border-radius: 7px; color: var(--muted); font-size: 18px; line-height: 1; }
@@ -49,67 +64,142 @@ h2 .svg { width: 15px; height: 15px; color: var(--muted); }
 .menu button:hover, .menu button:focus-visible { background: rgba(255, 255, 255, .08); }
 .texto { margin-top: 18px; padding: 6px 2px; color: var(--muted); }
 .texto:hover:not(:disabled) { color: var(--text); }
-.vazio { padding: 60px 16px; text-align: center; color: var(--muted); }
-footer { flex: none; padding: 10px 20px 12px; border-top: 1px solid var(--line); background: var(--surface); }
-#recado { color: var(--muted); }
-#recado.bom { color: var(--ok); }
-#recado.ruim { color: #ff8a8a; }
-#barra { display: block; height: 4px; margin-top: 8px; border-radius: 2px; background: rgba(255, 255, 255, .16); overflow: hidden; }
+.nota { margin-top: 14px; padding: 0 2px; font-size: 12px; color: var(--muted); }
+/* O recado flutua sobre a tela: como rodapé, empurrava tudo para cima ao aparecer. */
+#pe { position: fixed; z-index: 7; left: 50%; bottom: 18px; display: grid; grid-template-columns: auto auto; align-items: center; column-gap: 9px; width: max-content; max-width: min(460px, calc(100vw - 32px)); padding: 10px 16px 10px 13px; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--raised); box-shadow: 0 12px 32px rgba(0, 0, 0, .6); transform: translateX(-50%); animation: sobe .22s ease-out; }
+#pe[hidden] { display: none; }
+#pe:not(.indo) { cursor: pointer; }
+#pe.saindo { opacity: 0; transform: translate(-50%, 8px); transition: opacity .2s, transform .2s; }
+@keyframes sobe { from { opacity: 0; transform: translate(-50%, 10px); } }
+#pe::before { content: '✓'; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: rgba(34, 197, 94, .16); color: var(--ok); font-weight: 700; font-size: 12px; }
+#pe.ruim::before { content: '!'; background: rgba(239, 68, 68, .18); color: #ff8a8a; }
+#pe.indo::before { content: ''; width: 14px; height: 14px; border: 2px solid var(--line-strong); border-top-color: var(--accent-hover); background: none; animation: gira .8s linear infinite; }
+#recado { color: var(--text); font-weight: 500; overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: reduce) { #pe, #pe.indo::before { animation: none; } }
+#barra { grid-column: 1 / -1; display: block; min-width: 220px; height: 4px; margin-top: 8px; border-radius: 2px; background: rgba(255, 255, 255, .16); overflow: hidden; }
 #barra i { display: block; width: 0; height: 100%; background: var(--accent); }
 dialog { width: min(420px, calc(100vw - 32px)); margin: auto; padding: 18px; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--raised); color: var(--text); }
+#linguas .opcoes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px; }
+#linguas .opcoes button { display: flex; align-items: center; gap: 11px; min-height: 42px; padding: 0 13px; border: 1px solid var(--line-strong); border-radius: 8px; font-weight: 600; text-align: left; }
+#linguas .opcoes button:hover { background: rgba(255, 255, 255, .07); }
+#linguas .opcoes button[aria-pressed=true] { border-color: var(--accent); }
+#apoiar .svg { width: 19px; height: 19px; }
+#apoiar:hover .svg { color: #ff8a8a; }
+/* Apoiar: as marcas na cor do site de cada uma, e o coelho no canto, um pouco para fora da janela. */
+#apoio { width: min(520px, calc(100vw - 48px)); padding: 22px; border-radius: 16px; overflow: visible; }
+#apoio h2 { padding: 0 40px 18px 0; font-size: 22px; line-height: 1.2; font-weight: 700; letter-spacing: -.01em; }
+#apoio .so-icone { position: absolute; right: 14px; top: 14px; }
+#apoio .so-icone .svg { width: 17px; height: 17px; }
+#apoio .opcoes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+#apoio .opcoes button { display: flex; flex-direction: column; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--surface); text-align: left; overflow: hidden; transition: transform .16s, border-color .16s; }
+#apoio .opcoes button:hover { transform: translateY(-3px); border-color: rgba(255, 255, 255, .45); }
+#apoio .marca { display: grid; place-items: center; width: 100%; height: 124px; }
+#apoio .livepix .marca { background: #0b2b33; }
+#apoio .kofi .marca { background: #f4efe7; }
+#apoio .marca img { display: block; width: 76%; transition: transform .16s; }
+#apoio .opcoes button:hover .marca img { transform: scale(1.05); }
+#apoio .diz { display: flex; align-items: center; gap: 8px; flex: 1; width: 100%; padding: 11px 13px; color: var(--soft); }
+#apoio .diz span { flex: 1; }
+#apoio .diz .svg { width: 15px; height: 15px; color: var(--muted); }
+#apoio .fim { display: flex; align-items: center; min-height: 112px; padding: 16px 158px 0 0; }
+#apoio .coelho { position: absolute; right: -14px; bottom: -14px; height: 142px; transform-origin: 60% 100%; cursor: pointer; -webkit-user-drag: none; user-select: none; }
+#apoio[open] .coelho { animation: joia .45s cubic-bezier(.2, 1.4, .4, 1) both; }
+@keyframes joia { from { transform: translateY(20px) scale(.85) rotate(6deg); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { #apoio[open] .coelho { animation: none; } #apoio .opcoes button, #apoio .marca img { transition: none; } }
 dialog::backdrop { background: rgba(0, 0, 0, .6); }
 dialog h2 { padding: 0 0 6px; font-size: 15px; color: var(--text); }
 dialog p { color: var(--soft); }
 dialog label { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
 dialog input { accent-color: var(--accent); }
 .dupla { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
-@media (max-width: 560px) { .versao { display: none; } header { flex-wrap: wrap; } }
+@media (max-width: 560px) { .versao { display: none; } #premiere { display: none; } }
 
-/* ------------------------------------------------------------ abas e "O que muda" */
-#abas { display: flex; flex: none; gap: 22px; margin: 0 20px 12px; border-bottom: 1px solid var(--line); }
-#abas button { padding: 6px 2px 9px; margin-bottom: -1px; border-bottom: 2px solid transparent; color: var(--muted); font-weight: 600; }
+/* ------------------------------------------------------------ abas, lista e cena */
+#abas { display: flex; flex: 1; align-self: stretch; gap: 22px; }
+#abas button { display: flex; align-items: center; gap: 7px; padding: 2px 2px 0; margin-bottom: -1px; border-bottom: 2px solid transparent; color: var(--muted); font-weight: 600; }
+#abas .svg { width: 16px; height: 16px; }
+#abas [aria-selected=true] .svg { color: #ff8a8a; }
 #abas button:hover { color: var(--text); }
 #abas [aria-selected=true] { border-color: var(--accent); color: var(--text); }
-.ver { flex: none; min-height: 28px; padding: 0 9px; border-radius: 6px; color: var(--soft); font-size: 12px; text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
-.ver:hover { background: rgba(255, 255, 255, .07); color: var(--text); }
-#ver { display: flex; gap: 18px; padding: 2px 20px 0; overflow: hidden; }
-#lista { flex: none; width: 178px; overflow-y: auto; padding-bottom: 16px; }
-#lista button { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 40px; padding: 7px 10px; border-radius: 8px; color: var(--muted); text-align: left; line-height: 1.25; }
-#lista button:hover { background: rgba(255, 255, 255, .05); color: var(--text); }
+/* A aba Mods: avisos em cima, a lista à esquerda e, à direita, o mod escolhido com a animação e os botões dele. */
+#corpo { display: flex; flex-direction: column; padding: 0 20px; overflow: hidden; }
+#avisos { flex: none; }
+#avisos .nota { margin: 0 0 12px; }
+#ver { display: flex; flex: 1; min-height: 0; }
+#lista { flex: none; width: var(--lista, 206px); overflow-y: auto; padding: 0 4px 16px 0; }
+#lista h3 { padding: 12px 10px 5px; font-size: 12px; font-weight: 600; color: var(--muted); }
+#lista > div:first-child h3 { padding-top: 0; }
+#lista [data-id] { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 38px; padding: 6px 10px; border-radius: 8px; color: var(--muted); text-align: left; line-height: 1.25; }
+#lista [data-id]:hover { background: rgba(255, 255, 255, .05); color: var(--text); }
+#lista .posto { color: var(--soft); }
+#lista .posto .svg { color: var(--accent-hover); }
 #lista [aria-current=true] { background: var(--raised); color: var(--text); font-weight: 600; }
-#lista [aria-current=true] .svg { color: #ff8a8a; }
+#lista i { flex: none; width: 14px; font-style: normal; font-weight: 600; text-align: center; color: var(--ok); }
+#lista i.nova { color: var(--accent-hover); }
+#lista i.estragado { color: var(--warn); }
+#lista .apagado .svg { color: inherit; }
+.linha { position: relative; }
+#lista .linha [data-id] { padding-right: 50px; }
+#lista .linha .chave { position: absolute; right: 8px; top: 50%; margin-top: -9px; }
+.chave { position: relative; flex: none; width: 32px; height: 18px; border-radius: 9px; background: rgba(255, 255, 255, .16); transition: background .15s; }
+.chave::before { content: ''; position: absolute; left: 2px; top: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; transition: transform .15s; }
+/* A área do clique é maior do que o desenho. */
+.chave::after { content: ''; position: absolute; inset: -9px -7px; }
+.chave:hover { background: rgba(255, 255, 255, .26); }
+.chave[aria-checked=true] { background: var(--accent); }
+.chave[aria-checked=true]:hover { background: var(--accent-hover); }
+.chave[aria-checked=true]::before { transform: translateX(14px); }
+#lista .texto { margin: 12px 0 0; padding: 6px 10px; text-align: left; }
+#lista .texto + .texto { margin-top: 0; }
+/* A linha entre a lista e o mod: arrasta para mudar a largura da lista, dois cliques voltam ao normal. */
+#divisa { position: relative; flex: none; width: 18px; cursor: col-resize; touch-action: none; outline: none; }
+#divisa::before { content: ''; position: absolute; left: 8px; top: 0; bottom: 14px; width: 1px; background: var(--line); }
+#divisa:hover::before, #divisa:focus-visible::before, #divisa.puxando::before { left: 7px; width: 3px; border-radius: 2px; background: var(--accent-hover); }
+/* A prévia de quem está sob o mouse, ao lado da lista. Não recebe o mouse: passar por cima dela não a segura aberta. */
+#espia { position: fixed; z-index: 6; width: 300px; border: 1px solid var(--line-strong); border-radius: 11px; background: var(--raised); box-shadow: 0 14px 36px rgba(0, 0, 0, .65); overflow: hidden; pointer-events: none; animation: entra .14s ease-out; }
+#espia svg { display: block; width: 100%; aspect-ratio: 16 / 9; background: #070708; font-family: Inter, "Segoe UI", system-ui, sans-serif; }
+#espia p { padding: 8px 12px 9px; font-weight: 600; font-size: 12px; }
 #cena { flex: 1; min-width: 0; overflow-y: auto; padding: 0 2px 20px; }
 .topo { display: flex; align-items: flex-start; gap: 14px; min-height: 66px; padding-bottom: 12px; }
 #cena h2 { padding: 0 0 3px; font-size: 20px; line-height: 1.2; color: var(--text); }
+#cena-acao { display: flex; align-items: center; gap: 10px; flex: none; min-height: 32px; }
+.alerta { margin-top: 3px; color: var(--warn); }
+#cena-credito:empty { display: none; }
 #cena-fala { color: var(--soft); text-wrap: pretty; }
-#palco { position: relative; aspect-ratio: 16 / 9; border: 1px solid var(--line); border-radius: 12px; background: #070708; overflow: hidden; }
+#palco { position: relative; cursor: pointer; aspect-ratio: 16 / 9; border: 1px solid var(--line); border-radius: 12px; background: #070708; overflow: hidden; }
 #palco svg { display: block; width: 100%; height: 100%; font-family: Inter, "Segoe UI", system-ui, sans-serif; }
 #palco svg.entra { animation: entra .35s ease-out; }
 @keyframes entra { from { opacity: 0; } }
-#pausa { position: absolute; right: 8px; bottom: 8px; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; background: rgba(5, 5, 5, .82); opacity: 0; }
-#palco:hover #pausa, #pausa:focus-visible, #pausa.parado { opacity: 1; }
-#pausa::before { content: ''; width: 9px; height: 11px; border: solid #fff; border-width: 0 3px; }
-#pausa.parado::before { width: 0; height: 0; border-width: 6px 0 6px 10px; border-color: transparent transparent transparent #fff; }
 #lados { display: flex; gap: 8px; margin-top: 10px; }
 #lados button { position: relative; flex: 1; height: 38px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--muted); font-weight: 600; overflow: hidden; }
 #lados button:hover { color: var(--text); }
+/* Fora da animação: em cima dela, tapava o que ela mostra. Clicar na própria animação também pausa. */
+#lados #pausa { flex: none; display: grid; place-items: center; width: 38px; }
+#pausa svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#pausa .t { fill: currentColor; stroke-width: 1.5; }
+#pausa:not(.parado) .t, #pausa.parado .p { display: none; }
 #lados i { position: absolute; left: 0; bottom: 0; width: 100%; height: 3px; background: #8a8a93; transform: scaleX(0); transform-origin: left; }
 #lados [aria-pressed=true] { border-color: var(--line-strong); background: var(--raised); color: var(--text); }
 #lado-com[aria-pressed=true] { border-color: var(--accent); background: #2b1113; }
 #lado-com i { background: var(--accent-hover); }
 #cena-legenda { min-height: 24px; margin-top: 12px; font-size: 15px; font-weight: 600; color: var(--soft); }
 #cena-legenda.com { color: var(--text); }
-#cena h3 { margin-top: 14px; font-size: 12px; font-weight: 600; color: var(--muted); }
+#uso h3 { margin-top: 14px; font-size: 12px; font-weight: 600; color: var(--muted); }
 #passos { margin: 6px 0 0 18px; color: var(--soft); }
 #passos li { padding: 2px 0 2px 4px; }
 #passos li::marker { color: var(--accent-hover); font-weight: 600; }
 @media (max-width: 640px) {
   #ver { flex-direction: column; gap: 10px; }
-  #lista { display: flex; gap: 4px; width: 100%; padding-bottom: 4px; overflow-x: auto; }
+  #lista { display: flex; gap: 4px; width: 100%; flex: none; padding-bottom: 4px; overflow-x: auto; }
   #lista::-webkit-scrollbar { height: 4px; }
-  #lista button { flex: none; width: auto; min-height: 34px; white-space: nowrap; }
+  #divisa { display: none; }
+  #lista > div { display: contents; }
+  #lista h3 { display: none; }
+  .linha { flex: none; }
+  #lista [data-id] { flex: none; width: auto; min-height: 34px; white-space: nowrap; }
+  #lista .texto { flex: none; margin: 0; white-space: nowrap; }
 }
-@media (prefers-reduced-motion: reduce) { #palco svg.entra { animation: none; } }
+@media (prefers-reduced-motion: reduce) { #palco svg.entra { animation: none; } .chave, .chave::before { transition: none; } }
 
 /* ------------------------------------------------------------ instalação */
 #instala { width: min(340px, calc(100vw - 32px)); padding: 34px 26px 26px; border-radius: 16px; text-align: center; outline: none; animation: surge .22s ease-out; }
@@ -138,3 +228,12 @@ dialog input { accent-color: var(--accent); }
 @keyframes respira { 50% { transform: scale(.9); } }
 @keyframes onda { from { opacity: .7; transform: scale(1); } to { opacity: 0; transform: scale(1.4); } }
 @media (prefers-reduced-motion: reduce) { #instala, #instala * { animation: none !important; transition: none !important; } }
+.autor { padding: 0; color: var(--text); text-decoration: underline; text-underline-offset: 2px; }
+/* O ícone do Premiere (Icones.icone('premiere')) */
+.svg.pr { stroke: none; }
+.pr rect { fill: #00005b; stroke: #9999ff; stroke-opacity: .35; stroke-width: 1; }
+.pr text { fill: #9999ff; font: 700 12px Inter, "Segoe UI", sans-serif; }
+#premiere:not(:empty) { display: flex; align-items: center; }
+#premiere .pr { width: 17px; height: 17px; margin-right: 7px; }
+#lista [data-id] .pr, #lista .posto .pr { color: inherit; }
+@media (max-width: 560px) { #premiere:not(:empty) { display: none; } }

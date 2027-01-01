@@ -23,6 +23,8 @@
   const bola = (x, y, r, cor, mais = '') => `<circle cx="${n(x)}" cy="${n(y)}" r="${n(Math.max(0, r))}" fill="${cor}" ${mais}/>`;
   // A cena nasce em português; o texto vira o idioma escolhido ao ser desenhado (idioma.js).
   const T = (s) => (raiz.Idioma ? raiz.Idioma.t(s) : s);
+  // Quantas letras o texto ocupa já traduzido: a de japonês, coreano e chinês vale quase duas.
+  const largo = (s) => { let r = 0; for (const c of T(String(s))) r += c >= '\u2e80' ? 1.8 : 1; return r; };
   const txt = (s, x, y, tam = 12, cor = C.texto, peso = 400, mais = '') => `<text x="${n(x)}" y="${n(y)}" font-size="${tam}" fill="${cor}" font-weight="${peso}" ${mais}>${T(s)}</text>`;
   const linha = (d, cor, larg = 1.5, mais = '') => `<path d="${d}" fill="none" stroke="${cor}" stroke-width="${larg}" stroke-linecap="round" stroke-linejoin="round" ${mais}/>`;
   const g = (dentro, op = 1, muda = '') => (op <= 0 ? '' : `<g opacity="${n(op)}" ${muda ? `transform="${muda}"` : ''}>${dentro}</g>`);
@@ -79,7 +81,7 @@
   const CAB = 142, TOPO = 58;
   function linhaDoTempo(id, x, y, w, h, o, p = PR) {
     const topos = {}; let s = ret(x, y, w, h, p.painel), a = y + TOPO, tem = false;
-    s += txt('×', x + 10, y + 15, 11, p.tx) + ret(x + 22, y + 7, 8, 8, COR.nest) + txt(o.nome || 'Sequence 01', x + 36, y + 15, 11, '#fff', 500) + linha(`M${x + 36} ${y + 20}h${(o.nome || 'Sequence 01').length * 5.9}`, p.tx, 1.2);
+    s += txt('×', x + 10, y + 15, 11, p.tx) + ret(x + 22, y + 7, 8, 8, COR.nest) + txt(o.nome || 'Sequence 01', x + 36, y + 15, 11, '#fff', 500) + linha(`M${x + 36} ${y + 20}h${largo(o.nome || 'Sequence 01') * 5.9}`, p.tx, 1.2);
     s += txt(codigo(o.agora || 0), x + 10, y + 34, 12, p.dest, 600) + ret(x + 8, y + 39, 17, 15, p.alto, 3) + linha(`M${x + 12} ${y + 44}h9M${x + 12} ${y + 49}h9M${x + 16.5} ${y + 41.5}v10`, p.tx, 1.2) + ret(x + 29, y + 39, 17, 15, p.alto, 3) + linha(`M${x + 34} ${y + 50}v-4a3.500 3.500 0 0 1 7 0v4`, p.tx, 2) + `<path d="M${x + 53} ${y + 42}h7v5l-3.500 4-3.500-4Z" fill="${p.tx}"/>`;
     s += regua(id + 'r', x + CAB, y + TOPO - 4, w - CAB, o.t0 || 0, o.pps || 40, o.passo || 2, p) + ret(x + CAB, y + TOPO - 3, w - CAB, 1.6, '#f0f000');
     for (const [nome, alt, est] of o.faixas) {
@@ -117,13 +119,15 @@
     });
     return s;
   }
+  // Texto que na tradução não cabe em w: aperta até caber.
+  const cabe = (s, w, letra) => largo(s) * letra > w ? `textLength="${n(w)}" lengthAdjust="spacingAndGlyphs"` : '';
   // Menu do Windows, claro como o Premiere abre. novo: o item que o mod pôs.
   function menu(x, y, w, itens, novo, sobre) {
     let s = ret(x + 2, y + 3, w, itens.length * 21 + 8, '#000', 6, 'opacity=".35"') + ret(x, y, w, itens.length * 21 + 8, '#f9f9f9', 6, 'stroke="#c9c9c9"');
-    itens.forEach((m, i) => { const a = y + 4 + i * 21, v = i === novo; s += (v ? ret(x + 4, a, w - 8, 21, i === sobre ? VERM : '#fbdada', 4) : i === sobre ? ret(x + 4, a, w - 8, 21, '#e4e4e4', 4) : '') + txt(m, x + 16, a + 14.5, 11, v && i === sobre ? '#fff' : v ? '#8f1414' : '#1a1a1a', v ? 600 : 400); });
+    itens.forEach((m, i) => { const a = y + 4 + i * 21, v = i === novo; s += (v ? ret(x + 4, a, w - 8, 21, i === sobre ? VERM : '#fbdada', 4) : i === sobre ? ret(x + 4, a, w - 8, 21, '#e4e4e4', 4) : '') + txt(m, x + 16, a + 14.5, 11, v && i === sobre ? '#fff' : v ? '#8f1414' : '#1a1a1a', v ? 600 : 400, cabe(m, w - 24, v ? 6.4 : 5.9)); });
     return s;
   }
-  const pilula = (s, x, y, cor, letra = '#fff', larg = T(String(s)).length * 6.3 + 26) => ret(x - larg / 2, y - 12, larg, 24, cor, 12) + txt(s, x, y + 4, 11.5, letra, 600, meio);
+  const pilula = (s, x, y, cor, letra = '#fff', larg = largo(s) * 6.3 + 26) => (x = Math.max(larg / 2 + 5, Math.min(635 - larg / 2, x)), ret(x - larg / 2, y - 12, larg, 24, cor, 12) + txt(s, x, y + 4, 11.5, letra, 600, meio));
   // Um balão que aponta para o que mudou.
   const balao = (s, x, y, com, op) => g(pilula(s, x, y, com ? VERM : '#fff', com ? '#fff' : '#111'), op, `translate(0 ${n((1 - op) * 6)})`);
 
@@ -137,7 +141,7 @@
   }
   // Cartão de ajuda: o mouse de verdade, a tecla e o que a mão está fazendo.
   function mao(x, y, texto, o = {}) {
-    const lt = o.tecla ? o.tecla.length * 7.4 + 20 : 0, w = 70 + (lt ? lt + 10 : 0) + texto.length * 6.9, mx = x - w / 2 + 14, my = y + 7, aceso = o.aceso || o.preso, kx = mx + 40; let r = '';
+    const lt = o.tecla ? o.tecla.length * 7.4 + 20 : 0, w = 70 + (lt ? lt + 10 : 0) + largo(texto) * 6.9, mx = x - w / 2 + 14, my = y + 7, aceso = o.aceso || o.preso, kx = mx + 40; let r = '';
     for (let i = 0; i < 3; i++) { const a = ((i * 5 + (o.gira || 0) * 40) % 15 + 15) % 15; if (a > .5 && a < 12.5) r += ret(mx + 12.5, my + 7 + a, 4, 1.7, aceso ? '#fff' : '#777', .8); }
     return ret(x - w / 2, y, w, 58, '#19191c', 12, 'stroke="#3c3c42"') + ret(mx, my, 29, 44, '#2b2b2e', 14.5, `stroke="${aceso ? '#fff' : '#8a8a8a'}" stroke-width="1.400"`) + ret(mx + 10.5, my + 6, 8, 15, o.preso ? VERM : '#0c0c0d', 4, aceso ? `stroke="${ROSA}" stroke-width="1.300"` : '') + (o.preso ? '' : r) +
       (lt ? ret(kx, y + 17, lt, 22, '#f4f4f5', 5) + txt(o.tecla, kx + lt / 2, y + 32, 12, '#18181a', 700, meio) : '') + txt(texto, kx + (lt ? lt + 10 : 0), y + 33.5, 13, '#fff', 600);
@@ -146,7 +150,7 @@
   // ------------------------------------------------------------ Tema
   const CINZA = ['Cinza do Premiere', { ...PR, sup: '#1d1d1d' }, ['#000000', '#1d1d1d', '#303030', '#3a3a3a', '#c4c4c4', '#3d8ff2']];
   const paleta = (nome, vao, painel, sup, alto, bor, tx, dest) => [nome, { ...PR, vao, painel, campo: vao, sup, sel: sup, alto, linha: bor, tx, fraco: tx, dest, alvo: dest, janela: painel, letra: tx }, [vao, painel, sup, alto, bor, tx, dest]];
-  const PALETAS = [paleta('Threshold', '#050505', '#0a0a0a', '#121212', '#1c1c1c', '#2b2b2b', '#ffffff', '#dc2626'), paleta('Miku', '#061014', '#0a1920', '#10262d', '#173740', '#28515c', '#ddfbff', '#63f3ee'),
+  const PALETAS = [paleta('Threshold', '#050505', '#070707', '#090909', '#101010', '#202020', '#ffffff', '#dc2626'), paleta('Miku', '#061014', '#0a1920', '#10262d', '#173740', '#28515c', '#ddfbff', '#63f3ee'),
     paleta('Violet', '#0a0414', '#120827', '#1c0c3b', '#2a1257', '#4b2088', '#e2d4fa', '#6d28d9'), paleta('Ember', '#0c0703', '#140b04', '#1f1206', '#2e1a08', '#55300c', '#fbe3c8', '#c2560a'), paleta('Blossom', '#120a0e', '#180d13', '#241320', '#341b2e', '#5a2c4a', '#fbdce8', '#d96a9b')];
   const BONECO = `<g transform="translate(160 130)">${corpo()}</g>`;
   function janela(p, k) {
@@ -267,6 +271,21 @@
     return s + balao(com ? 'Só a cópia ganhou a coroa' : 'Os dois mudaram juntos', 320, 336, com, vai(t, TE + .7, TE + 1));
   }
 
+  // ------------------------------------------------------------ Desfazer nest
+  function desfazerNest(t, com) {
+    // O vídeo é o mesmo antes e depois: só a timeline se abre.
+    const PH = 158, TY = PH + 5, abre = com ? vai(t, 2.1, 2.8) : 0, a = Math.sin(t * 1.9), pose = `translate(${n(160 + a * 62)} 130) rotate(${n(a * 11)})`, H = 38, x = 200, w = 330;
+    let s = ret(0, 0, 640, 360, '#000') + monitor(0, 0, 640, PH, fundo('raios') + g(corpo() + coroa(), 1, pose), 1 + t * .4);
+    s += linhaDoTempo('u', 0, TY, 640, 360 - TY, { agora: 1 + t * .4, pps: 62, faixas: [['V3', H, { alvo: false }], ['V2', H, { alvo: false }], ['V1', H]], agulha: 90 + t * 14, clipes: (y) => {
+      const sai = (f, nome, cor, im) => clip(x, mix(y.V1, y[f], abre), w, H - 1, nome, cor, { foto: im, sel: true });
+      return abre > 0 ? sai('V1', 'raios.mp4', COR.video, foto('', 'raios')) + sai('V2', 'coelho.png', '#7a1c1e', FCOELHO) + sai('V3', 'coroa.png', '#7a1c1e', FCOROA) : clip(x, y.V1, w, H - 1, 'Nested Sequence 01', COR.nest, { foto: foto(corpo() + coroa(), 'raios'), sel: com });
+    } }).s;
+    if (!com) return s + mouse(...passeio(t, [[.2, 610, 345], [1.1, 380, 318]]), t, [1.2]) + balao('Tudo preso num bloco só', 360, 262, false, vai(t, 1.4, 1.7));
+    const mx = 400, my = 212;
+    s += g(menu(mx, my, 158, ['Nest...', 'Desfazer nest', 'Multi-Camera', 'Label', 'Rename...'], 1, t > 1.35 ? 1 : -1), vai(t, .8, .95) * (1 - vai(t, 1.95, 2.1)));
+    return s + mouse(...passeio(t, [[0, 610, 345], [.7, mx, my + 100], [1, mx, my + 100], [1.5, mx + 70, my + 38], [2.3, mx + 70, my + 38], [3.2, 600, 200]]), t, [.75, 1.85]) + balao('Cada clipe na sua faixa, com a mesma animação', 320, 142, true, vai(t, 3, 3.3));
+  }
+
   // ------------------------------------------------------------ Memória leve
   function memoria(t, com) {
     const limpa = lim((t - 1.1) / .45), volta = com ? lim((t - 1.6) / .4) : lim((t - 1.9) / 4.2) * .92, cols = 24, tot = cols * 7, sono = com ? vai(t, 3.1, 3.8) : 0;
@@ -324,6 +343,8 @@
       passos: ['Botão direito no clipe e Nest, como sempre', 'Escolha deixar os atributos no clipe ou mover tudo', 'Confirme no OK'] },
     'premiere-duplicar-sequencia': { cena: duplicar, dura: [4.4, 6.6], fala: 'Faz uma cópia independente de um nest, sem sair da timeline.', sem: 'Mexer em um nest muda todos os iguais', com: 'Só a cópia muda; o original fica como estava',
       passos: ['Botão direito em um nest e Duplicar nest', 'O clipe fica no lugar, com efeitos e keyframes', 'Para a sequência aberta, use o menu do painel da timeline'] },
+    'premiere-desfazer-nest': { cena: desfazerNest, dura: [3, 6.6], fala: 'Devolve os clipes de um nest para a timeline, com a animação junto.', sem: 'Os clipes ficam fechados dentro do nest', com: 'Eles voltam para a timeline, e o vídeo continua igual',
+      passos: ['Botão direito em um nest e Desfazer nest', 'Os clipes entram no lugar dele, com movimento, efeitos e volume', 'O nest continua no projeto. Ctrl+Z traz ele de volta'] },
     'premiere-timeline-leve': { cena: leve, dura: [5.4, 4], fala: 'Corta trabalho repetido quando você rola ou dá zoom em sequências pesadas.', sem: 'Os giros fazem fila e a timeline continua sozinha', com: 'Ela para junto com a sua mão, no mesmo lugar',
       passos: ['Ligue o mod e role a timeline como sempre', 'A distância é a mesma, só some a espera', 'A reprodução do vídeo não muda'] },
     'premiere-memoria-leve': { cena: memoria, dura: [6.6, 5.6], fala: 'Mantém a RAM com quem está sendo usado.', sem: 'Um limpador esvazia o Premiere e ele volta engasgando', com: 'A memória volta na hora, e o que está parado adormece',
@@ -356,7 +377,7 @@
   }
   // O painel da extensão usa este mesmo arquivo (js/demo) e desenha as opções com estas peças (js/explica.js).
   // As outras cenas do app estão em cenas.js, as mesmas dos GIFs do README; cenas-app.js as põe em MODS.
-  const PECAS = { VERM, ROSA, PR, COR, lim, mix, vai, solto, passeio, n, ret, bola, txt, linha, g, losango, seta, agulha, mouse, pilula, menu, curva, meio, fim, balao, clip, linhaDoTempo, monitor, controles, solta, ferramentas, mao, corpo, coroa, filme, foto, fundo, recortada, FCOELHO, FCOROA, CAB, TOPO, COL, LIN, onda, codigo };
+  const PECAS = { largo, cabe, VERM, ROSA, PR, COR, lim, mix, vai, solto, passeio, n, ret, bola, txt, linha, g, losango, seta, agulha, mouse, pilula, menu, curva, meio, fim, balao, clip, linhaDoTempo, monitor, controles, solta, ferramentas, mao, corpo, coroa, filme, foto, fundo, recortada, FCOELHO, FCOROA, CAB, TOPO, COL, LIN, onda, codigo };
   const api = { MODS, IMAGENS, PECAS, quadro, tocador, L, A };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   raiz.Demo = api;

@@ -155,10 +155,29 @@ globalThis.Cenas = (() => {
     return s + (com ? balao('A agulha nem se mexeu', X0 + 92, 334, true, vai(t, 1.7, 1.9)) : balao('Que quadro é este?', i ? 505 : 300, 150, false, i ? vai(t, 3.4, 3.6) : some(t, 1.1, 2.7)));
   }
 
+  // ------------------------------------------------------------ J-Cut e L-Cut
+  function jlCut(t, com) {
+    const z = 50, C = 5.2, fim = 11, p = vai(t, 1.5, 2.7), q = com ? vai(t, 4.6, 5.7) : 0, cv = C + (com ? 1.7 * p : 0), ca = C - 1.5 * q, b0 = com ? cv : C + 1.7 * p, a1 = com ? ca : C, a2 = com ? ca : C + 1.7 * p, v = t < 3.6;
+    const sel = (l) => com && (l ? t > 1 && v : t > 4), faixas = [['V2', 40, { alvo: false }], ['V1', 78], ['A1', 78]];
+    let topo, X1;
+    let s = tela + tempo(z, 0, 1.2, { faixas, alt: { V1: 78, V2: 40 }, som: false, seq: [['V1', 0, com ? cv : C, 'neon.mp4', COR.video, foto(''), sel(1)], ['V1', b0, fim - b0, 'ondas.mp4', COR.video, foto('', 'ondas'), sel(1)]], mais: (Y, X) => {
+      topo = Y; X1 = X;
+      const borda = (a, b) => (sel(0) ? ret(X(a) + .5, Y.A1 + .5, (b - a) * z - 2, 76, 'none', 2.5, 'stroke="#fff" stroke-width="2.200"') : '');
+      // A entrada do segundo clipe: dois keyframes na linha da opacidade.
+      const k0 = X(b0) + 5, k1 = k0 + 34, y = Y.V1, ch = linha(`M${n(k0)} ${y + 66}L${n(k1)} ${y + 26}H${n(X(fim) - 4)}`, '#fff', 1.4) + [[k0, y + 66], [k1, y + 26]].map(([a, b]) => bola(n(a), b, 4, '#fff')).join('');
+      return som(X(0), Y.A1, a1 * z - 1, 77, 'neon.mp4') + som(X(a2), Y.A1, (fim - a2) * z - 1, 77, 'ondas.mp4') + borda(0, a1) + borda(a2, fim) + (com ? ch : '');
+    } });
+    const xv = X1(b0), xa = X1(a2), yv = topo.V1 + 40, ya = topo.A1 + 44, x0 = X1(C), preso = (t > 1.4 && t < 2.8) || (com && t > 4.5 && t < 5.8);
+    if (com && t > 1.4 && t < 3.4) s += g(linha(`M${n(xv)} ${topo.V1}v78`, VERM, 3), some(t, 1.4, 3.4));
+    if (com && t > 4.5) s += g(linha(`M${n(xa)} ${topo.A1}v78`, VERM, 3), some(t, 4.5, 6.2));
+    const m = t < 1.4 ? passeio(t, [[0, 590, 330], [1.2, x0, yv]]) : t < 2.9 || !com ? [xv, yv] : t < 4.5 ? passeio(t, [[2.9, X1(cv), yv], [4.2, x0, ya]]) : [xa, ya];
+    return s + mouse(...m, t, [], preso) + (com ? balao(v ? 'J-Cut: o som entra antes da imagem' : 'L-Cut: o som segue na próxima imagem', 400, 334, true, v ? some(t, 1.7, 3.6) : vai(t, 4.9, 5.1)) : balao('Um buraco no vídeo e no som', 400, 334, false, vai(t, 2.4, 2.6)));
+  }
+
   // ------------------------------------------------------------ Selos, Alinhar e Raio-X
   const AMAR = '#ffd65c', AZUL = '#7de0ff', FKIT = [['V4', 58, { alvo: false }], ['V3', 58, { alvo: false }], ['V2', 58, { alvo: false }], ['V1', 58, { alvo: false }], ['A1', 40]], AKIT = { V4: 58, V3: 58, V2: 58, V1: 58 };
   function selo(d, y, cor, texto, pai) {
-    const w = texto ? 27 + texto.length * 6.7 : 23, x = d - w, cx = x + 12, T = '#16161a';
+    const w = texto ? 27 + Demo.PECAS.largo(texto) * 6.7 : 23, x = d - w, cx = x + 12, T = '#16161a';
     const ic = pai ? linha(`M${n(cx)} ${y - 2}l-5 6M${n(cx)} ${y - 2}l5 6`, T, 1.8) + bola(n(cx), y - 4, 3, T) + bola(n(cx - 5), y + 4, 2.4, T) + bola(n(cx + 5), y + 4, 2.4, T)
       : `<g transform="translate(${n(cx)} ${y}) rotate(-40)">${ret(-7.8, -3, 8.6, 6, 'none', 3, `stroke="${T}" stroke-width="1.800"`)}${ret(-.8, -3, 8.6, 6, 'none', 3, `stroke="${T}" stroke-width="1.800"`)}</g>`;
     return ret(n(x), y - 10, n(w), 20, cor, 5, 'stroke="#000" stroke-opacity=".55" stroke-width="1.500"') + ic + (texto ? txt(texto, n(x + 23), y + 4.3, 12, T, 700) : '');
@@ -178,6 +197,18 @@ globalThis.Cenas = (() => {
     s += g(menu(mx, my, 160, ['Nest...', 'Alinhar e distribuir', 'Label', 'Rename...'], 1, 1) + menu(mx + 158, my - 10, 176, ['Esquerda', 'Centro na vertical', 'Distribuir na horizontal', 'Distribuir na vertical'], v2 ? 2 : 1, (v2 ? t > 4.6 : t > 1.9) ? (v2 ? 2 : 1) : -1), ab);
     return s + mouse(...passeio(t, [[0, 600, 340], [.75, mx, 290], [1.1, mx, 290], [2, mx + 250, my + 26], [2.7, mx + 250, my + 26], [3.4, mx, 290], [3.7, mx, 290], [4.7, mx + 250, my + 47], [5.4, mx + 250, my + 47], [6.2, 600, 340]]), t, [.85, 2.3, 3.5, 4.95]);
   }
+  // Animar texto: o menu no clipe de texto, as letras caindo uma a uma e os dois keyframes no Effect Controls.
+  function texto(t, com) {
+    const frase = 'ANIMAR', x0 = 82, passo = 33, ini = 3, anda = com ? lim((t - ini) / 1.5) : 0, op = (i) => lim((anda - i / 5 * .6) / .4), antes = !com || t < ini - .2;
+    const quica = (u) => { const N = 7.5625, D = 2.75; return u < 1 / D ? N * u * u : u < 2 / D ? N * (u -= 1.5 / D) * u + .75 : u < 2.5 / D ? N * (u -= 2.25 / D) * u + .9375 : N * (u -= 2.625 / D) * u + .984375; };
+    const letras = [...frase].map((c, i) => { const u = antes ? 1 : op(i), y = -110 * (1 - quica(u)); return antes || u > 0 ? g(txt(c, x0 + i * passo, 116, 42, '#fff', 800, meio), antes ? 1 : Math.min(1, u * 3), `translate(0 ${n(y)})`) : ''; }).join('');
+    const ch = com && t > ini - .2, seq = [['V2', 1, 6, 'Título', COR.titulo, TITULO, true], ['V1', 0, 14, 'neon.mp4', COR.video, foto('')]], ag = ch ? 1 + anda * 1.6 : 2.4;
+    let s = tela + controles(0, 0, 190, ALTO, 'Título', ch ? [['Text Motion'], ['In', String(Math.round(anda * 100)), true], ['Stagger', '65', false], ['Easing', 'Bounce', false], ['Position Y', '-260', false]] : [['Text'], ['Position', '', false], ['Scale', '', false], ['Rotation', '', false]]) + monitor(194, 0, 446, ALTO, fundo('neon') + letras, 2) + tempo(42, 0, ag, { ...BAIXO, faixas: [['V3', 34, { alvo: false }], ['V2', 34, { alvo: false }], ['V1', 34]], alt: { V3: 34, V2: 34, V1: 34 }, som: false, seq });
+    if (!com) return s + balao('O texto inteiro é um bloco só', 417, 150, false, vai(t, .5, .7));
+    const mx = X0 + 60, my = 190, ab = some(t, .9, 2.8);
+    s += g(menu(mx, my, 150, ['Nest...', 'Animar texto', 'Label', 'Rename...'], 1, 1) + menu(mx + 148, my - 10, 168, ['Surgir', 'Pulo', 'Queda com quique', 'Desfoque', 'Cartas 3D'], 2, t > 1.9 ? 2 : -1), ab);
+    return s + mouse(...passeio(t, [[0, 600, 340], [.75, mx, 286], [1.1, mx, 286], [2, mx + 240, my + 47], [2.7, mx + 240, my + 47], [3.6, 600, 340]]), t, [.85, 2.4]) + balao('Letra por letra, com keyframes', 417, 334, true, vai(t, 4.7, 4.9));
+  }
   // Uma janela qualquer em cima, com a imagem; a timeline embaixo.
   function colarArq(t, com) {
     const z = 42, foi = com && t > 3, dura = 3, ag = foi ? 3 + dura : 3, aperta = (k, x, y, a, b) => g(ret(x, y, 92, 32, '#f4f4f6', 7) + txt(k, x + 46, y + 21, 14, '#16161a', 700, meio), some(t, a, b));
@@ -187,6 +218,16 @@ globalThis.Cenas = (() => {
     if (!com) return s + balao(t < 1.6 ? 'Copiou a imagem' : 'E agora: salvar, importar, achar, arrastar', 320, 334, false, vai(t, .6, .8));
     s += aperta('Ctrl + C', 510, 80, .9, 2.1) + aperta('Ctrl + V', 510, 300, 2.7, 4.2);
     return s + mouse(...passeio(t, [[0, 600, 200], [.7, 350, 120], [1.6, 350, 120], [2.3, 470, 270], [9, 470, 270]]), t, [.75, 2.4]) + balao('Entrou na agulha, sem apagar nada', 320, 334, true, vai(t, 3.4, 3.6));
+  }
+  function inserir(t, com) {
+    const z = 42, foi = com && t > 4.3, nasce = [['V1', 4, 3, 'Camada de ajuste', COR.titulo, '', true]], bx = X0 + 5.4 * z, by = 262;
+    const seq = [['V1', 0, 4, 'neon.mp4', COR.video, foto('')], ['V1', 7, 5, 'raios.mp4', COR.video, foto('', 'raios')], ...(foi ? nasce : [])];
+    let s = tela + tempo(z, 0, 2, { ...BAIXO, faixas: [['V2', 34, { alvo: false }], ['V1', 34]], alt: { V2: 34, V1: 34 }, som: false, seq });
+    if (!com) return s + balao(t < 1.4 ? 'Um buraco para preencher' : 'Criar no Projeto, achar, arrastar', 320, 150, false, vai(t, .2, .4));
+    const sub = t > 2 ? 0 : -1, m = some(t, 1, 4.3);
+    s += g(menu(bx, 60, 170, ['Ripple Delete', 'Criar aqui', 'Importar aqui'], 1, t > 1.7 ? 1 : -1), m);
+    s += g(menu(bx - 178, 82, 176, ['Camada de ajuste', 'Null', 'Cor sólida', 'Texto', 'Nova sequência'], 0, t > 3.1 ? 0 : sub - 1), some(t, 2, 4.3));
+    return s + mouse(...passeio(t, [[0, 560, 330], [.8, bx, by], [1.1, bx, by], [1.8, bx + 60, 96], [2.3, bx + 60, 96], [3, bx - 80, 96], [9, bx - 80, 96]]), t, [.9, 4]) + balao('Do tamanho do buraco', 200, 190, true, vai(t, 4.5, 4.7));
   }
   const PESO = [['V3', 'estabilizado.mp4', 'Warp Stabilizer', 210, 1], ['V2', 'abertura', 'nest e Lumetri', 96, .46], ['V2', 'coroa.png', 'imagem 8K', 41, .2], ['V1', 'b-roll.mp4', 'vídeo', 12, .06]], calor = (k) => (k > .8 ? '#e8423e' : k > .3 ? '#f0ba46' : k > .1 ? '#a8c25c' : '#5cc882');
   function raiox(t, com) {
@@ -213,7 +254,7 @@ globalThis.Cenas = (() => {
     const alt = l.reduce((a, i) => a + (i ? itemH : 9), 0) + 10; let a = y + 5, s = borda ? solta(ret(x, y, w, alt, '#1f1f1f', 8, 'stroke="#4a4a4a" stroke-width=".8"'), 10, 14, .6) : '';
     l.forEach((i, k) => { if (!i) { s += ret(x + 10, a + 4, w - 20, 1, '#3c3c3c'); a += 9; return; } const m = a + itemH / 2;
       if (i[0] === '#') s += txt(i[2], x + 14, m + 4, 11, ASS[i[1]], 700);
-      else s += (k === em ? ret(x + 4, a, w - 8, itemH, '#3c3c3c', 5) : '') + `<g transform="translate(${n(x + 19)} ${n(m)})">${linha(IC[i[1]], ASS[i[0]], i[1] === 'mais' ? 2.4 : 1.3, 'stroke-linecap="round" stroke-linejoin="round" fill="none"')}</g>` + txt(i[2], x + 34, m + 4, 11.5, '#ececee') + (i[3] === '>' ? linha(`M${x + w - 16} ${n(m - 3.5)}l3.500 3.500-3.500 3.500`, '#8a8a90', 1.3) : i[3] ? txt(i[3], x + w - 12, m + 4, 10.5, '#8a8a90', 400, Demo.PECAS.fim) : '');
+      else s += (k === em ? ret(x + 4, a, w - 8, itemH, '#3c3c3c', 5) : '') + `<g transform="translate(${n(x + 19)} ${n(m)})">${linha(IC[i[1]], ASS[i[0]], i[1] === 'mais' ? 2.4 : 1.3, 'stroke-linecap="round" stroke-linejoin="round" fill="none"')}</g>` + txt(i[2], x + 34, m + 4, 11.5, '#ececee', 400, Demo.PECAS.cabe(i[2], w - 44, 6.2)) + (i[3] === '>' ? linha(`M${x + w - 16} ${n(m - 3.5)}l3.500 3.500-3.500 3.500`, '#8a8a90', 1.3) : i[3] ? txt(i[3], x + w - 12, m + 4, 10.5, '#8a8a90', 400, Demo.PECAS.fim) : '');
       a += itemH; });
     return s;
   };
@@ -271,10 +312,10 @@ globalThis.Cenas = (() => {
   }
 
   return {
-    'puppet': { f: puppet, dura: [3, 7] }, 'icones-nas-faixas': { f: icones, dura: [2.6, 6.8] },
+    'jl-cut': { f: jlCut, dura: [3.2, 6.6] }, 'puppet': { f: puppet, dura: [3, 7] }, 'texto-animado': { f: texto, dura: [2.2, 6.4] }, 'icones-nas-faixas': { f: icones, dura: [2.6, 6.8] },
     'timeline-suave': { f: suave, dura: [4.4, 4.8] }, 'zoom-na-roda': { f: zoom, dura: [3, 5.2] }, 'arrastar-no-meio': { f: meioBotao, dura: [2.8, 3.2] }, 'agulha-no-clique': { f: clique, dura: [2.8, 3.2] },
     'quadro-a-quadro': { f: porQuadro, dura: [2.9, 3.4] }, 'tocar-sem-parar': { f: tocar, dura: [3, 4.2] }, 'solo-de-video': { f: solo, dura: [5, 4.6] }, 'expressoes': { f: expressoes, dura: [2.2, 8.2] },
     'null-e-ajuste': { f: (t, com) => (!com ? nulo(t, false) : t < 6.4 ? nulo(t, true) : pausa(t - 6.4)), dura: [2.6, 12] }, 'cor-automatica': { f: cores, dura: [1.8, 5] }, 'minimapa': { f: mapa, dura: [2.2, 5.2] }, 'miniatura': { f: miniatura, dura: [4.4, 5.2] },
-    'selos-do-parent': { f: selos, dura: [2.2, 5.2] }, 'alinhar': { f: alinhar, dura: [2.4, 7] }, 'colar-arquivos': { f: colarArq, dura: [2.8, 5.4] }, 'raio-x': { f: raiox, dura: [3, 8] }, 'menus': { f: menusBonitos, dura: [3.2, 7.6] },
+    'selos-do-parent': { f: selos, dura: [2.2, 5.2] }, 'alinhar': { f: alinhar, dura: [2.4, 7] }, 'colar-arquivos': { f: colarArq, dura: [2.8, 5.4] }, 'inserir': { f: inserir, dura: [2.8, 6] }, 'raio-x': { f: raiox, dura: [3, 8] }, 'menus': { f: menusBonitos, dura: [3.2, 7.6] },
   };
 })();
