@@ -1,24 +1,26 @@
-<p align="center"><img src="https://raw.githubusercontent.com/CakeDev4k/primemod/HEAD/docs/icone.png" width="120" alt="Ícone do PrimeMod"></p>
+<p align="center"><b>English</b> · <a href="README.pt.md">Português</a></p>
+
+<p align="center"><img src="https://raw.githubusercontent.com/CakeDev4k/primemod/HEAD/docs/icone.png" width="120" alt="PrimeMod icon"></p>
 
 <h1 align="center">PrimeMod (app)</h1>
 
-<p align="center">O código do app que instala e atualiza os mods do PrimeMod no Adobe Premiere Pro.</p>
+<p align="center">The source code of the app that installs and updates the PrimeMod mods in Adobe Premiere Pro.</p>
 
 <p align="center">
-<a href="https://github.com/CakeDev4k/primemod/releases/latest"><b>Baixar o PrimeMod</b></a> ·
-<a href="https://github.com/CakeDev4k/primemod"><b>Ver os mods e como usar</b></a>
+<a href="https://github.com/CakeDev4k/primemod/releases/latest"><b>Download PrimeMod</b></a> ·
+<a href="https://github.com/CakeDev4k/primemod"><b>See the mods and how to use them</b></a>
 </p>
 
-<p align="center"><img src="https://raw.githubusercontent.com/CakeDev4k/primemod/HEAD/docs/painel.png" width="100%" alt="O painel do PrimeMod no Premiere"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/CakeDev4k/primemod/HEAD/docs/painel.png" width="100%" alt="The PrimeMod panel in Premiere"></p>
 
-**Quer só usar?** O instalador, a lista de mods e as instruções ficam em [CakeDev4k/primemod](https://github.com/CakeDev4k/primemod). Aqui não há nada para baixar.
+**Just want to use it?** The installer, the list of mods and the instructions are in [CakeDev4k/primemod](https://github.com/CakeDev4k/primemod). There is nothing to download here.
 
-## Para quem programa
+## For developers
 
-O app é feito em [Tauri](https://tauri.app) (Rust e JavaScript). Ele confere a assinatura de tudo antes de instalar. Como funciona, como testar e como gerar uma versão: [LEIA.md](LEIA.md).
+The app is built with [Tauri](https://tauri.app) (Rust and JavaScript). It checks the signature of everything before installing. How it works, how to test and how to build a release: [LEIA.md](LEIA.md) (in Portuguese).
 
-Problemas e ideias: [issues do PrimeMod](https://github.com/CakeDev4k/primemod/issues).
+Problems and ideas: [PrimeMod issues](https://github.com/CakeDev4k/primemod/issues). Messages in English are welcome.
 
-## Licença
+## License
 
-GPLv3, em [LICENCA](LICENCA). Este projeto não é feito, apoiado nem aprovado pela Adobe.
+GPLv3, in [LICENCA](LICENCA). This project is not made, supported or approved by Adobe.
