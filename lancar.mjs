@@ -2,6 +2,7 @@
 // Uma confirmação só: o PIN ou a digital do Windows, na hora de assinar. Cancelou ali, nada saiu deste PC.
 //   node lancar.mjs            lança
 //   node lancar.mjs --so-ver   só diz o que sairia e o que falta
+//   node lancar.mjs --ensaio   monta e testa tudo, e para antes do PIN
 // Antes: suba a versão do que mudou e escreva mods/<id>/mudou.json. O Mac vai como está no ar: o pacote dele se refaz pelo LEIA.md.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -41,7 +42,7 @@ export async function testes(arquivos, diz, um = (f) => roda(path.basename(f), p
   for (const f of ruins) { await um(f); diz(`  ${path.basename(f)} falhou com o PC ocupado e passou sozinho`); }
 }
 
-export async function lancar({ soVer, projeto = path.join(aqui, '..', 'modspremiere'), diz = console.log } = {}) {
+export async function lancar({ soVer, ensaio, projeto = path.join(aqui, '..', 'modspremiere'), diz = console.log } = {}) {
   const comeco = Date.now(), base = path.join(aqui, 'guardados', 'no-ar'), chave = fs.readFileSync(path.join(aqui, 'chave-publica.txt'), 'utf8').trim();
   if (!fs.existsSync(path.join(base, 'lancado.json'))) throw new Error('Falta guardados/no-ar, com o que foi lançado por último. Veja "Lançar" no LEIA.md');
   const ultimo = JSON.parse(fs.readFileSync(path.join(base, 'lancado.json'), 'utf8')), velha = conferida(path.join(base, 'pacote'), chave, 'primemod-lista');
@@ -98,6 +99,8 @@ export async function lancar({ soVer, projeto = path.join(aqui, '..', 'modspremi
       roda('A governança', process.execPath, [path.join(aqui, '..', '..', 'governanca', 'verificar.mjs')]), (async () => { for (const id of M.mods) await ps('Os testes de ' + id, path.join(mods, 'testar.ps1'), '-So', id); })()]);
     await testes(gerais, diz);
 
+    if (ensaio) { diz(`Ensaio pronto em ${Math.round((Date.now() - comeco) / 1000)} s. Nada foi assinado nem enviado.`); return ''; }
+
     // ---- a confirmação: o PIN
     diz('Tudo certo. O Windows vai pedir o seu PIN ou a digital: confirmar publica a lista acima.');
     const a = spawnSync('pwsh', ['-NoProfile', '-File', path.join(app, 'assinar.ps1'), '-Saida', vai, '-Assinador', path.join(aqui, '..', '_shared', 'bin', 'ZXPSignCmd.exe'), '-Tauri', tauri], { stdio: ['ignore', 'pipe', 'pipe'], encoding: 'utf8', windowsHide: true });
@@ -129,5 +132,5 @@ export async function lancar({ soVer, projeto = path.join(aqui, '..', 'modspremi
 
 if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2);
-  try { if (args.some((a) => a !== '--so-ver')) throw new Error('Uso: node lancar.mjs [--so-ver]'); await lancar({ soVer: args.includes('--so-ver') }); } catch (e) { console.error('\n' + e.message); process.exit(1); }
+  try { if (args.some((a) => !['--so-ver', '--ensaio'].includes(a))) throw new Error('Uso: node lancar.mjs [--so-ver | --ensaio]'); await lancar({ soVer: args.includes('--so-ver'), ensaio: args.includes('--ensaio') }); } catch (e) { console.error('\n' + e.message); process.exit(1); }
 }

@@ -52,7 +52,7 @@ O instalador traz tudo dentro: a pasta `pacote`, ao lado do programa, é a prime
 ## Lançar
 
 `node lancar.mjs` (ou dois cliques em `Lancar.bat`). Lança tudo o que está registrado no git e ainda não saiu, com **uma confirmação só: o PIN ou a digital**. Cancelou ali, nada saiu deste PC.
-`node lancar.mjs --so-ver` só diz o que sairia e o que falta.
+`node lancar.mjs --so-ver` só diz o que sairia e o que falta; `--ensaio` monta e testa tudo, e para antes do PIN.
 
 1. Antes, registre a mudança com a versão nova: do mod no `mod.json`, do painel ou motor no `CSXS/manifest.xml`, do app no `tauri.conf.json`, `Cargo.toml` e `Cargo.lock`.
 2. Escreva o que mudou em `mods/<id>/mudou.json`, de uma a cinco frases curtas, em `pt`, `en` e, de preferência, nos outros idiomas. Só a última versão. É o que aparece na página do mod no app,
